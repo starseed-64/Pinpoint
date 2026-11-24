@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111510" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="options.css" />
+    <title>TouchUp Settings</title>
+  </head>
+  <body>
+    <main class="settings card">
+      <header class="brand">
+        <img class="brand-logo" src="touchup-logo-dark.svg" alt="TouchUp" />
+        <div>
+          <p class="eyebrow">TOUCHUP</p>
+          <h1>Settings</h1>
+        </div>
+      </header>
+
+      <section class="inbox-access-setting" aria-labelledby="inbox-access-title">
+        <div>
+          <h2 id="inbox-access-title">Inbox access</h2>
+          <p id="inbox-access-status" role="status" aria-live="polite">Checking access…</p>
+        </div>
+        <button id="grant-inbox-access" class="button settings-action" type="button">Grant Inbox Access</button>
+      </section>
+
+      <section class="shortcut-setting" aria-labelledby="shortcut-title">
+        <div class="shortcut-copy">
+          <h2 id="shortcut-title">Element selection shortcut</h2>
+          <p>Current shortcut: <kbd id="current-shortcut">Loading…</kbd></p>
+          <p id="shortcut-message" class="shortcut-message" role="status" aria-live="polite"></p>
+        </div>
+        <button id="change-shortcut" class="button shortcut-action" type="button">Change shortcut</button>
+      </section>
+
+      <section class="theme-setting" aria-labelledby="theme-title">
+        <div>
+          <h2 id="theme-title">UI Theme</h2>
+          <p>Applies to the TouchUp popup, settings and the report panel.</p>
+        </div>
+        <div class="theme-options" role="radiogroup" aria-labelledby="theme-title">
+          <label><input type="radio" name="theme" value="glass" /><span>Sage</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="vice" /><span>Ember</span></label>
+        </div>
+      </section>
+
+      <section class="pref" aria-labelledby="tooltip-title">
+        <div>
+          <h2 id="tooltip-title">Popup tooltips</h2>
+          <p>How long to hover over a popup button before its label appears.</p>
+        </div>
+        <select id="tooltip-delay" class="select" aria-labelledby="tooltip-title">
+          <option value="0">Instantly</option>
+          <option value="500">After 0.5 seconds</option>
+          <option value="2000">After 2 seconds</option>
+          <option value="off">Never</option>
+        </select>
+      </section>
+
+      <section class="pref" aria-labelledby="auto-open-title">
+        <div>
+          <h2 id="auto-open-title">Open Inbox after saving</h2>
+          <p>Open the Inbox in a new tab every time you save a fix.</p>
+        </div>
+        <input id="auto-open-inbox" class="check" type="checkbox" aria-labelledby="auto-open-title" />
+      </section>
+
+      <section class="pref" aria-labelledby="screenshot-title">
+        <div>
+          <h2 id="screenshot-title">Include a screenshot</h2>
+          <p>Save a picture of the selected element with each fix, so your AI can see what you mean. It stays on this computer.</p>
+        </div>
+        <input id="include-screenshot" class="check" type="checkbox" aria-labelledby="screenshot-title" />
+      </section>
+
+      <section class="pref" aria-labelledby="reset-title">
+        <div>
+          <h2 id="reset-title">Reset all settings</h2>
+          <p id="reset-status" role="status" aria-live="polite">Restore every TouchUp setting, including the shortcut, to its default.</p>
+        </div>
+        <button id="reset-all" class="button" type="button">Reset</button>
+      </section>
+
+      <p class="hint">Start TouchUp.command if Inbox is not running. Reports stay on this computer in the <code>TouchUp/</code> folder.</p>
+    </main>
+    <script src="shared.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

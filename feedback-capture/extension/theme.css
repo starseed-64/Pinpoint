@@ -1,0 +1,76 @@
+/* Shared TouchUp tokens. The capture panel mirrors these colors inside its shadow root. */
+:root, :root[data-theme="dark"] {
+	color-scheme: dark;
+	--text: #eff2e7;
+	--muted: #a7afa0;
+	--page-color: #111510;
+	--page-image: none;
+	--popup-shade: transparent;
+	--glass-fill: #1c211a;
+	--glass-border: #394332;
+	--button-fill: #252d21;
+	--button-fill-hover: #313d2a;
+	--accent-fill: #c4f76c;
+	--accent-fill-hover: #d3ff8c;
+	--accent-text: #111510;
+	--blob-opacity: 0;
+	--text-shadow: none;
+	--pink-text: #c4f76c;
+	--solid-fill: #1c211a;
+	--tooltip-fill: #252d21;
+	--tooltip-shade: transparent;
+	--tooltip-text: #eff2e7;
+	--field-bg: #111510;
+	--field-border: #4a5940;
+	--code-bg: #151a13;
+	--fix-text: #c4f76c;
+	--dialog-bg: #1c211a;
+	--radius: 6px;
+	--font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+	--font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme="light"] {
+	color-scheme: light;
+	--text: #192016;
+	--muted: #526047;
+	--page-color: #f1f3eb;
+	--glass-fill: #ffffff;
+	--glass-border: #c4ceba;
+	--button-fill: #e7ecdf;
+	--button-fill-hover: #dce5d1;
+	--accent-fill: #365513;
+	--accent-fill-hover: #29420e;
+	--accent-text: #f5faed;
+	--pink-text: #365513;
+	--solid-fill: #ffffff;
+	--tooltip-fill: #24311e;
+	--tooltip-text: #f5faed;
+	--field-bg: #f1f3eb;
+	--field-border: #879777;
+	--code-bg: #f8faf4;
+	--fix-text: #365513;
+	--dialog-bg: #ffffff;
+}
+/* Keep the saved theme IDs so existing preferences remain readable. */
+:root[data-theme="glass"] {
+	--page-color: #182017;
+	--glass-fill: #222e20;
+	--glass-border: #465840;
+	--button-fill: #2e3c2a;
+	--button-fill-hover: #3a4b34;
+	--code-bg: #1b2518;
+	--dialog-bg: #222e20;
+}
+:root[data-theme="vice"] {
+	--page-color: #201914;
+	--glass-fill: #2a221c;
+	--glass-border: #594637;
+	--button-fill: #382d23;
+	--button-fill-hover: #493a2b;
+	--accent-fill: #f5ca88;
+	--accent-fill-hover: #ffdda6;
+	--pink-text: #f5ca88;
+	--fix-text: #f5ca88;
+	--code-bg: #251d17;
+	--dialog-bg: #2a221c;
+}

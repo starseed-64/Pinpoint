@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.astro/
+TouchUp/
+feedback-capture/artifacts/
+.DS_Store

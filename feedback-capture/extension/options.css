@@ -1,0 +1,48 @@
+* { box-sizing: border-box; }
+html { min-height: 100%; background-color: var(--page-color); background-image: var(--page-image); background-size: var(--page-size, auto); background-position: var(--page-position, 0 0); background-repeat: var(--page-repeat, repeat); background-attachment: fixed; }
+body { min-width: 320px; min-height: 100vh; margin: 0; padding: 40px 24px; color: var(--text); background: transparent; font-family: var(--font-sans); text-shadow: var(--text-shadow); -webkit-font-smoothing: antialiased; }
+.card { padding: 2rem; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-fill); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); }
+.settings { width: min(100%, 720px); margin: 0 auto; }
+.brand { display: flex; align-items: center; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--glass-border); }
+.brand img { width: min(230px, 42vw); height: auto; display: block; }
+.eyebrow { margin: 0 0 4px; color: var(--muted); font: 10px/1.5 var(--font-mono); letter-spacing: 1px; }
+h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: 0; }
+.inbox-access-setting, .shortcut-setting, .theme-setting, .pref { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--glass-border); }
+h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.inbox-access-setting p, .theme-setting p, .pref p, .shortcut-copy > p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.shortcut-copy { min-width: 0; }
+kbd { display: inline-block; padding: 3px 6px; color: var(--text); background: var(--button-fill-hover); border: 1px solid var(--glass-border); border-radius: 6px; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+.shortcut-message { min-height: 1em; }
+.button { min-height: 44px; line-height: 1; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0.75rem 1.5rem; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); color: var(--text); font: 600 13px var(--font-sans); text-decoration: none; text-shadow: inherit; cursor: pointer; transition: background-color 150ms ease; }
+.button:hover:not(:disabled) { background: var(--button-fill-hover); }
+.button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.button:disabled { opacity: .6; cursor: default; }
+.hint { margin: 16px 0 0; color: var(--text); font-size: 12px; line-height: 1.55; }
+.hint code { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+
+.select { min-height: 44px; flex: 0 0 auto; padding: 0 12px; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font: 600 13px var(--font-sans); cursor: pointer; }
+.select option { color: #1b1b25; background: #fff; }
+.select:focus-visible, .check:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.check { flex: 0 0 auto; width: 24px; height: 24px; margin: 0; accent-color: var(--pink-text); cursor: pointer; }
+:root[data-theme="light"] .brand-logo { content: url("touchup-logo-light.svg"); }
+.theme-options { display: grid; grid-template-columns: repeat(2, 5rem); gap: 8px; flex: 0 0 auto; }
+.theme-options label { position: relative; display: block; }
+.theme-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme-options span { display: grid; place-items: center; min-height: 44px; line-height: 1; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); font-size: 13px; font-weight: 600; transition: background-color 150ms ease; }
+.theme-options input:hover + span { background: var(--button-fill-hover); }
+.theme-options input:checked + span { background: var(--accent-fill); color: var(--accent-text); }
+.theme-options input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 3px; }
+
+@media (max-width: 560px) {
+  body { padding: 24px 18px; }
+  .card { padding: 1.25rem; }
+  .inbox-access-setting, .shortcut-setting, .theme-setting, .pref { align-items: stretch; flex-direction: column; gap: 12px; }
+  .button { align-self: flex-start; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .card, .button { background: var(--solid-fill); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .button:hover:not(:disabled) { transform: none; }
+}

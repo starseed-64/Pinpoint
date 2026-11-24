@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>TouchUp</title>
+  </head>
+  <body>
+    <main class="card">
+      <section id="main-view">
+        <div class="popup-brand">
+          <img class="brand-logo" src="touchup-logo-dark.svg" alt="TouchUp" />
+          <span id="connection-status" class="connection-status" role="status">Checking…</span>
+          <button id="open-settings" class="back-button" type="button" aria-label="Settings" title="Settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" /></svg>
+          </button>
+        </div>
+        <p class="brand-tagline">Spot it. Queue it. Fix it.</p>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="primary-actions">
+          <button id="select-element" class="button icon-button primary" type="button" aria-label="Select an Element to fix" data-tooltip="Select an Element to fix">
+            <span class="btn-icon select-icon" aria-hidden="true"></span>
+            <span>Select an element</span>
+          </button>
+        </div>
+        <p id="shortcut-hint" class="shortcut-hint" aria-live="polite"></p>
+        <div class="queue-heading">
+          <h1>Ready to send <span id="inbox-count" class="inbox-count" role="status" aria-live="polite"></span></h1>
+          <button id="open-inbox" class="link-button" type="button" aria-label="Open Inbox">View all ↗</button>
+        </div>
+        <div id="queue-preview" class="queue-preview" aria-live="polite"></div>
+        <div class="send-area">
+          <button id="send-to-agent" class="button send-button" type="button" disabled><span id="send-label">Send to agent</span><span aria-hidden="true">↗</span></button>
+          <p>One batch. Your agent makes the edits.</p>
+        </div>
+        <p id="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="settings-view" hidden>
+        <header class="settings-header">
+          <button id="close-settings" class="back-button" type="button" aria-label="Back" title="Back">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <h1>Settings</h1>
+        </header>
+        <div class="divider" aria-hidden="true"></div>
+        <fieldset class="setting theme-setting">
+          <legend id="theme-title">UI Theme</legend>
+          <div class="theme-options">
+            <label><input type="radio" name="theme" value="glass" /><span>Sage</span></label>
+            <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+            <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+            <label><input type="radio" name="theme" value="vice" /><span>Ember</span></label>
+          </div>
+        </fieldset>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="setting">
+          <h2 id="shortcut-title">Shortcut</h2>
+          <button id="record-shortcut" class="button text-button" type="button" aria-describedby="shortcut-status">Loading…</button>
+          <p id="shortcut-status" class="setting-status" role="status" aria-live="polite"></p>
+          <button id="reset-shortcut" class="link-button" type="button" disabled>Click, then press your new keys.</button>
+        </div>
+        <div class="divider" aria-hidden="true"></div>
+        <button id="more-settings" class="link-button" type="button">More settings…</button>
+      </section>
+    </main>
+    <script src="shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

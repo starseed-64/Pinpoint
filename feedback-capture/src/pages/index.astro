@@ -1,0 +1,502 @@
+---
+import logo from "../../extension/touchup-logo-dark.svg?url";
+import lightLogo from "../../extension/touchup-logo-light.svg?url";
+import icon from "../../extension/touchup-icon.svg?url";
+import "../../extension/theme.css";
+import { readTheme } from "../lib/theme.ts";
+import { categories } from "../lib/categories.ts";
+
+const title = "TouchUp | Inbox";
+const theme = await readTheme();
+---
+
+<!doctype html>
+<html lang="en" data-theme={theme}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111510" />
+    <link rel="icon" type="image/svg+xml" href={icon} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div class="brandline">
+          <div class="brand-title">
+            <img class="brand-logo" id="brand-logo" src={theme === "light" ? lightLogo : logo} data-dark-src={logo} data-light-src={lightLogo} alt="TouchUp" />
+            <span class="brand-divider" aria-hidden="true"></span>
+            <div class="title-group">
+              <h1 id="page-title">Inbox</h1>
+              <span class="count" id="item-count">(0 Fixes)</span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="button clear-inbox" id="clear-inbox" type="button" hidden>Clear Inbox</button>
+            <button class="button handoff" id="copy-brief" type="button" disabled><svg class="send-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></svg><span>Send to Agent</span></button>
+          </div>
+        </div>
+      </header>
+      <p class="brand-tagline">Spot it. Queue it. Fix it.</p>
+
+      <section class="inbox" aria-labelledby="page-title">
+        <p id="queue-status" role="status" aria-live="polite"></p>
+        <div class="feedback-list" id="feedback-list" aria-live="polite"></div>
+        <p class="storage-note">All reported fixes are locally stored <button class="folder-link" id="open-folder" type="button" aria-label="Open the Inbox folder" title="Open the Inbox folder">here</button> inside your project folder</p>
+      </section>
+
+    </main>
+    <dialog class="card confirm-dialog" id="clear-dialog" aria-labelledby="clear-title">
+      <div class="confirm-content">
+        <h2 id="clear-title">Clear all fixes?</h2>
+        <p id="clear-details"></p>
+        <div class="confirm-actions">
+          <button class="button keep-fixes" id="keep-fixes" type="button">Keep Fixes</button>
+          <button class="button delete-fixes" id="confirm-clear" type="button">Delete All Fixes</button>
+        </div>
+      </div>
+    </dialog>
+  <script type="application/json" id="category-data" set:html={JSON.stringify(categories)} />
+  </body>
+</html>
+
+<script>
+  const list = document.getElementById("feedback-list");
+  const status = document.getElementById("queue-status");
+  const count = document.getElementById("item-count");
+  const copyButton = document.querySelector<HTMLButtonElement>("#copy-brief");
+  const clearButton = document.querySelector<HTMLButtonElement>("#clear-inbox");
+  const clearDialog = document.getElementById("clear-dialog");
+  const clearDetails = document.getElementById("clear-details");
+  const keepFixesButton = document.getElementById("keep-fixes");
+  const confirmClearButton = document.getElementById("confirm-clear");
+  type FeedbackItem = { name: string; content: string; screenshot?: boolean };
+  let items: FeedbackItem[] = [];
+  let handoffCopied = false;
+  const categories = JSON.parse(document.getElementById("category-data")?.textContent ?? "[]") as { name: string; summary: string }[];
+  let editing: { name: string; draft: string; type: string; originalType: string } | undefined;
+  let loading: Promise<void> | undefined;
+
+  function fixText(content: string) {
+    const label = /^\*{0,2}Fix:\*{0,2}[ \t]*/m.exec(content);
+    return label ? content.slice(label.index + label[0].length).trimEnd() : "";
+  }
+
+  function noteType(content: string) {
+    return /^\*{0,2}Type:\*{0,2}[ \t]*(.*)$/m.exec(content)?.[1].trim() ?? "";
+  }
+
+  async function saveEdit(name: string, fix: string, type: string | undefined, saveButton: HTMLButtonElement) {
+    saveButton.disabled = true;
+    try {
+      const response = await fetch(`/api/feedback?name=${encodeURIComponent(name)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(type === undefined ? { fix } : { fix, type }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not save the fix.");
+      editing = undefined;
+      await reload();
+      if (status) status.textContent = "Fix updated.";
+    } catch (error) {
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox.";
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
+
+  function render() {
+    if (!list || !count || !copyButton || !clearButton) return;
+    if (editing && !items.some((item) => item.name === editing?.name)) editing = undefined;
+    const active = document.activeElement;
+    const restoreFocus = active instanceof HTMLTextAreaElement && active.classList.contains("edit-fix")
+      ? { start: active.selectionStart, end: active.selectionEnd }
+      : undefined;
+    list.replaceChildren();
+    count.textContent = `(${items.length} ${items.length === 1 ? "Fix" : "Fixes"})`;
+    copyButton.disabled = items.length === 0;
+    clearButton.hidden = !handoffCopied || items.length === 0;
+
+    if (items.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "card empty-state";
+      empty.innerHTML = '<span class="empty-mark" aria-hidden="true">＋</span><p>No fixes yet</p><span>Use TouchUp to select an element and describe the fix.</span>';
+      list.append(empty);
+      return;
+    }
+
+    for (const [index, item] of items.entries()) {
+      const card = document.createElement("article");
+      card.className = "card feedback-item";
+      const heading = document.createElement("div");
+      heading.className = "item-heading";
+      const label = document.createElement("strong");
+      label.className = "item-number";
+      label.textContent = `Fix ${items.length - index}:`;
+      const filename = document.createElement("code");
+      filename.textContent = item.name;
+      const title = document.createElement("div");
+      title.className = "item-title";
+      title.append(label, filename);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "button remove-item";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${item.name}`);
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try {
+          const response = await fetch(`/api/feedback?name=${encodeURIComponent(item.name)}`, { method: "DELETE" });
+          if (!response.ok) throw new Error("Could not remove the report. Refresh Inbox and try again.");
+          await reload();
+          if (status) status.textContent = "Fix removed.";
+        } catch (error) {
+          if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox.";
+        } finally {
+          remove.disabled = false;
+        }
+      });
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "button edit-item";
+      edit.textContent = "Edit";
+      edit.setAttribute("aria-label", `Edit ${item.name}`);
+      edit.addEventListener("click", () => {
+        const current = noteType(item.content);
+        editing = { name: item.name, draft: fixText(item.content), type: current, originalType: current };
+        render();
+        list.querySelector<HTMLTextAreaElement>(".edit-fix")?.focus();
+      });
+      heading.append(title, edit, remove);
+      if (editing?.name === item.name) {
+        edit.hidden = true;
+        remove.hidden = true;
+        const form = document.createElement("div");
+        form.className = "edit-form";
+        const textarea = document.createElement("textarea");
+        textarea.className = "edit-fix";
+        textarea.maxLength = 5000;
+        textarea.value = editing.draft;
+        textarea.setAttribute("aria-label", `Fix for ${item.name}`);
+        const actions = document.createElement("div");
+        actions.className = "edit-actions";
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "button cancel-edit";
+        cancel.textContent = "Cancel";
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "button save-edit";
+        save.textContent = "Save";
+        save.disabled = textarea.value.trim() === "";
+        textarea.addEventListener("input", () => {
+          if (editing) editing.draft = textarea.value;
+          save.disabled = textarea.value.trim() === "";
+        });
+        textarea.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") cancel.click();
+          else if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !save.disabled) save.click();
+        });
+        cancel.addEventListener("click", () => {
+          editing = undefined;
+          render();
+          list.querySelector<HTMLButtonElement>(`[aria-label="Edit ${item.name}"]`)?.focus();
+        });
+        save.addEventListener("click", () => saveEdit(item.name, textarea.value, editing && editing.type !== editing.originalType ? editing.type : undefined, save));
+        actions.append(cancel, save);
+        const targetLine = item.content.split(/\r?\n/).find((line) => /^\*{0,2}Target:/.test(line));
+        if (targetLine) {
+          const target = document.createElement("code");
+          target.className = "edit-target";
+          target.textContent = targetLine.replace(/\*\*/g, "");
+          form.append(target);
+        }
+        const picker = document.createElement("select");
+        picker.className = "category-select";
+        picker.setAttribute("aria-label", "Category");
+        for (const option of [{ name: "", summary: "" }, ...categories]) {
+          const choice = document.createElement("option");
+          choice.value = option.name;
+          choice.textContent = option.name ? `${option.name} – ${option.summary}` : "No category";
+          picker.append(choice);
+        }
+        picker.value = editing?.type ?? "";
+        picker.addEventListener("change", () => {
+          if (editing) editing.type = picker.value;
+        });
+        form.append(picker, textarea, actions);
+        card.append(heading, form);
+        list.append(card);
+        continue;
+      }
+      const details = document.createElement("pre");
+      const lines = item.content.split(/\r?\n/);
+      while (lines.at(-1) === "") lines.pop();
+      // Each field is its own block with room around it; a multi-line Fix stays together in the Fix block.
+      let field: HTMLElement | undefined;
+      let inFix = false;
+      lines.forEach((line, index) => {
+        const label = inFix ? null : line.match(/^\*{0,2}(Page|Target|Type|Fix):\*{0,2}[ \t]?(.*)$/);
+        if (label) {
+          field = document.createElement("span");
+          field.className = label[1] === "Fix" ? "note-line fix-detail" : "note-line";
+          const strong = document.createElement("strong");
+          strong.textContent = `${label[1]}:`;
+          field.append(strong, document.createTextNode(label[2] ? ` ${label[2]}` : ""));
+          details.append(field);
+          inFix = label[1] === "Fix";
+        } else if (field) {
+          field.append(document.createTextNode(line));
+        } else {
+          details.append(document.createTextNode(line));
+        }
+        if (index < lines.length - 1) (field ?? details).append(document.createTextNode("\n"));
+      });
+      card.append(heading, details);
+      if (item.screenshot) {
+        const shot = document.createElement("img");
+        shot.className = "fix-shot";
+        shot.src = `/api/screenshot?name=${encodeURIComponent(item.name)}`;
+        shot.alt = `Screenshot of the element selected for ${item.name}`;
+        shot.loading = "lazy";
+        // Shown at half its pixel size, so the outline baked into every screenshot looks equally thick.
+        shot.addEventListener("load", () => { shot.style.width = `${shot.naturalWidth / 2}px`; });
+        const shotWrap = document.createElement("div");
+        shotWrap.className = "fix-shot-wrap";
+        shotWrap.append(shot);
+        card.append(shotWrap);
+      }
+      list.append(card);
+    }
+
+    if (restoreFocus) {
+      const textarea = list.querySelector<HTMLTextAreaElement>(".edit-fix");
+      textarea?.focus();
+      textarea?.setSelectionRange(restoreFocus.start, restoreFocus.end);
+    }
+  }
+
+  function load(): Promise<void> {
+    if (loading) return loading;
+    loading = (async () => {
+      try {
+        const response = await fetch("/api/feedback", { cache: "no-store" });
+        if (!response.ok) throw new Error("Inbox unavailable");
+        const result: unknown = await response.json();
+        if (!result || typeof result !== "object" || !("items" in result) || !Array.isArray(result.items)
+          || !result.items.every((item): item is FeedbackItem => item && typeof item === "object"
+            && typeof item.name === "string" && typeof item.content === "string")) {
+          throw new Error("Inbox returned an invalid report list.");
+        }
+        items = result.items;
+        render();
+      } catch (error) {
+        if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox. Restart the local server and refresh.";
+        throw error;
+      } finally {
+        loading = undefined;
+      }
+    })();
+    return loading;
+  }
+
+  const brandLogo = document.querySelector<HTMLImageElement>("#brand-logo");
+
+  async function syncTheme() {
+    try {
+      const response = await fetch("/api/theme", { cache: "no-store" });
+      if (!response.ok) return;
+      const { theme } = await response.json();
+      if (typeof theme !== "string") return;
+      document.documentElement.dataset.theme = theme;
+      const source = theme === "light" ? brandLogo?.dataset.lightSrc : brandLogo?.dataset.darkSrc;
+      if (brandLogo && source) brandLogo.src = source;
+    } catch {
+      // The theme is cosmetic; keep the current one.
+    }
+  }
+
+  function refresh() {
+    syncTheme();
+    load().catch((error) => console.error("Inbox could not refresh its inbox.", error));
+  }
+
+  async function reload() {
+    if (loading) await loading;
+    await load();
+  }
+
+  copyButton?.addEventListener("click", async () => {
+    const brief = "/TouchUp";
+
+    if (status) status.textContent = "Copying…";
+    try {
+      await navigator.clipboard.writeText(brief);
+      handoffCopied = true;
+      render();
+      if (status) status.textContent = `${brief} command copied. Paste it into your AI Agent chat to process all ${items.length === 1 ? "fix" : "fixes"} in Inbox.`;
+    } catch {
+      if (status) status.textContent = "Clipboard access failed. Copy /TouchUp and paste it into your AI Agent chat.";
+    }
+  });
+
+  clearButton?.addEventListener("click", () => {
+    if (!clearDialog || !clearDetails || items.length === 0) return;
+    clearDetails.textContent = `This permanently deletes ${items.length} saved ${items.length === 1 ? "fix" : "fixes"} from Inbox. The copied prompt points the agent to these files, so clear them after the agent has finished using them.`;
+    if (clearDialog instanceof HTMLDialogElement) clearDialog.showModal();
+  });
+
+  keepFixesButton?.addEventListener("click", () => {
+    if (clearDialog instanceof HTMLDialogElement) clearDialog.close();
+  });
+
+  confirmClearButton?.addEventListener("click", async () => {
+    if (!(confirmClearButton instanceof HTMLButtonElement) || !(clearDialog instanceof HTMLDialogElement)) return;
+    confirmClearButton.disabled = true;
+    if (status) status.textContent = "Clearing Inbox…";
+    try {
+      const response = await fetch("/api/feedback?all=1", { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not clear Inbox.");
+      items = [];
+      handoffCopied = false;
+      render();
+      clearDialog.close();
+      if (status) status.textContent = `Inbox cleared. ${result.deleted} ${result.deleted === 1 ? "fix" : "fixes"} deleted.`;
+    } catch (error) {
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not clear Inbox.";
+    } finally {
+      confirmClearButton.disabled = false;
+    }
+  });
+
+  document.getElementById("open-folder")?.addEventListener("click", async () => {
+    try {
+      const response = await fetch("/api/open-folder", { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.path ? `${result.error} Folder: ${result.path}` : (result.error ?? "Could not open the folder."));
+      if (status) status.textContent = `Opened ${result.path}`;
+    } catch (error) {
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox.";
+    }
+  });
+
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
+  });
+  refresh();
+</script>
+
+
+<style is:global>
+  :root {
+    background-color: var(--page-color);
+    background-image: var(--page-image);
+    background-size: var(--page-size, auto);
+    background-position: var(--page-position, 0 0);
+    background-repeat: var(--page-repeat, repeat);
+    background-attachment: fixed;
+  }
+  * { box-sizing: border-box; }
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    color: var(--text);
+    background: transparent;
+    font-family: var(--font-sans);
+    text-shadow: var(--text-shadow);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; }
+  .card { padding: 2rem; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-fill); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); color: var(--text); }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0.75rem 1.5rem; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 13px; font-weight: 600; text-shadow: inherit; cursor: pointer; transition: background-color 150ms ease; }
+  .button:not(:disabled):hover { background: var(--button-fill-hover); }
+  .button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  .button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .shell { max-width: 1060px; min-height: 100vh; margin: 0 auto; padding: 0 42px 112px; display: flex; flex-direction: column; }
+  .masthead { position: relative; margin: 0 -42px; padding: 24px 42px 26px; }
+  .masthead::after { position: absolute; right: 42px; bottom: 0; left: 42px; height: 1px; background: var(--glass-border); content: ""; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .brandline { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+  .brand-title { display: flex; align-items: center; gap: 22px; }
+  .brand-divider { width: 1px; height: 44px; background: var(--glass-border); }
+  .brand-logo { position: relative; top: 0; width: min(220px, 40vw); height: auto; display: block; }
+  .brand-tagline { margin: 20px 0 0; color: var(--muted); font: 11px/1.5 var(--font-mono); letter-spacing: .3px; }
+  h1 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: 0; line-height: 1.2; }
+  .handoff { display: inline-flex; align-items: center; gap: 10px; padding-block: 0; padding-left: calc(1.5rem - 4px); background: var(--accent-fill); font-size: 16px; }
+  .send-icon { position: relative; top: 0; display: block; flex: 0 0 auto; }
+  .handoff span { position: relative; top: 0; display: block; padding-bottom: 2px; line-height: 1; }
+  .handoff:not(:disabled):hover { background: var(--accent-fill-hover); }
+  .clear-inbox[hidden] { display: none; }
+  .confirm-dialog { width: min(460px, calc(100vw - 32px)); padding: 0; background: var(--dialog-bg); }
+  .confirm-dialog::backdrop { background: rgba(255, 255, 255, 0.08); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .confirm-content { padding: 22px; }
+  .confirm-content h2 { margin: 0; font-size: 18px; }
+  .confirm-content p { margin: 10px 0 20px; color: var(--text); font-size: 13px; line-height: 1.55; }
+  .confirm-actions { display: flex; justify-content: flex-end; gap: 9px; }
+  .delete-fixes { background: var(--accent-fill); }
+  .delete-fixes:not(:disabled):hover { background: var(--accent-fill-hover); }
+  .delete-fixes:disabled { cursor: wait; }
+  .inbox { flex: 1; padding: 36px 0 50px; }
+  #queue-status:empty { display: none; }
+  #queue-status:not(:empty) { margin: 0 0 14px; padding: 11px 14px; color: var(--text); background: var(--glass-fill); border: 1px solid var(--glass-border); border-radius: 0.75rem; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 13px; font-weight: 600; }
+  .title-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .count { color: var(--muted); font: 12px/1.5 var(--font-mono); }
+  .feedback-list { display: grid; gap: 14px; }
+  .feedback-item { overflow: hidden; padding: 0; border-radius: 8px; }
+  .item-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 20px; background: var(--button-fill); border-bottom: 1px solid var(--glass-border); }
+  .item-title { min-width: 0; flex: 1 1 auto; display: flex; align-items: baseline; gap: 8px; }
+  .item-number { flex: 0 0 auto; color: var(--pink-text); font: 700 12px/1.5 var(--font-mono); }
+  .item-heading code { min-width: 0; overflow: hidden; color: var(--text); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .edit-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .edit-item + .remove-item { margin-left: 0; }
+  .edit-item[hidden], .remove-item[hidden] { display: none; }
+  .edit-form { display: grid; gap: 12px; padding: 17px; }
+  .edit-target { overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .edit-fix { display: block; width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px; color: var(--text); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 0.75rem; text-shadow: none; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .edit-fix:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .edit-actions { display: flex; justify-content: flex-end; gap: 9px; }
+  .save-edit { background: var(--accent-fill); }
+  .save-edit:not(:disabled):hover { background: var(--accent-fill-hover); }
+  .remove-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .feedback-item pre, .edit-form { background: var(--code-bg); }
+  .feedback-item pre { overflow: auto; max-height: 360px; margin: 0; padding: 17px; color: var(--text); font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fix-shot-wrap { padding: 0 17px 17px; background: var(--code-bg); }
+  .fix-shot { display: block; max-width: 100%; height: auto; border: 1px solid var(--glass-border); border-radius: var(--radius); }
+  .note-line { display: block; margin-top: 1em; }
+  .note-line:first-child { margin-top: 0; }
+  .fix-detail { color: var(--fix-text); font-weight: 600; }
+  .empty-state { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; text-align: center; }
+  .empty-state p { margin: 11px 0 4px; color: var(--text); font-size: 16px; font-weight: 600; }
+  .empty-state > span:last-child { font-size: 12px; }
+  .empty-mark { width: 38px; height: 38px; display: grid; place-items: center; color: var(--text); background: var(--accent-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 22px; }
+  .storage-note { margin: 34px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+  .category-select { width: 100%; min-height: 44px; padding: 0 12px; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: 0.75rem; font: 600 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-shadow: inherit; cursor: pointer; }
+  .category-select option { color: #1b1b25; background: #fff; text-shadow: none; }
+  .category-select:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .folder-link { padding: 0; color: var(--pink-text); background: none; border: 0; font: inherit; font-weight: 600; text-decoration: underline; text-shadow: inherit; cursor: pointer; }
+  .folder-link:hover { text-decoration-thickness: 2px; }
+  .folder-link:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 3px; }
+  @media (max-width: 620px) {
+    .shell { padding: 0 20px 112px; }
+    .masthead { margin: 0 -20px; padding: 22px 20px 24px; }
+    .masthead::after { right: 20px; left: 20px; }
+    .header-actions { width: 100%; }
+    .header-actions .button { flex: 1 1 0; justify-content: center; padding-right: 0.75rem; padding-left: 0.75rem; }
+    .brand-title { gap: 14px; }
+    .brand-logo { width: 140px; }
+    .title-group { flex-direction: column; gap: 4px; }
+    h1 { font-size: 23px; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .card, .button, #queue-status:not(:empty) { background: var(--solid-fill); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    .button:not(:disabled):hover { transform: none; }
+  }
+  .handoff, .delete-fixes, .save-edit, .empty-mark { color: var(--accent-text); }
+</style>

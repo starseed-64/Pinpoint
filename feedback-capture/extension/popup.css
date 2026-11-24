@@ -1,0 +1,79 @@
+* { box-sizing: border-box; }
+/* The page background is the single surface: no card, frame or border seams around the popup. */
+html { margin: 0; padding: 0; border: 0; background-color: var(--page-color); background-image: linear-gradient(var(--popup-shade), var(--popup-shade)), var(--page-image); background-size: auto, var(--page-size, auto); background-position: 0 0, var(--page-position, 0 0); background-repeat: repeat, var(--page-repeat, repeat); }
+body { width: 348px; margin: 0; padding: 0; border: 0; color: var(--text); background: transparent; font-family: var(--font-sans); text-shadow: var(--text-shadow); -webkit-font-smoothing: antialiased; }
+.card { margin: 0; padding: 16px; border: 0; border-radius: 0; background: var(--glass-fill); }
+[hidden] { display: none !important; }
+.popup-brand { display: flex; align-items: center; gap: 8px; }
+.popup-brand .back-button { margin-left: 0; width: 28px; height: 28px; }
+.popup-brand .back-button svg { width: 17px; height: 17px; }
+.connection-status { margin-left: auto; color: var(--muted); font: 9px/1.5 var(--font-mono); }
+/* Same 1px line as the Inbox header rule. */
+.divider { height: 1px; margin: 16px 0; background: var(--glass-border); }
+.brand-logo { width: 136px; height: auto; display: block; }
+:root[data-theme="light"] .brand-logo { content: url("touchup-logo-light.svg"); }
+.brand-tagline { margin: 8px 0 0; color: var(--muted); font: 10px/1.5 var(--font-mono); }
+.inbox-count { margin-left: 6px; color: var(--muted); font: 10px/1.5 var(--font-mono); white-space: nowrap; }
+.button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0 14px; line-height: 1; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-shadow: inherit; cursor: pointer; transition: background-color 150ms ease; }
+.button:hover { background: var(--button-fill-hover); }
+.button:focus-visible, .back-button:focus-visible, .link-button:focus-visible, .theme-options input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 3px; }
+.primary-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.primary-actions .button { min-width: 0; padding: 0 8px; white-space: nowrap; }
+.primary { background: transparent; color: var(--pink-text); border-color: var(--pink-text); }
+.primary:hover { background: var(--button-fill-hover); }
+.icon-button { position: relative; display: flex; justify-content: flex-start; gap: 10px; padding: 0 12px; }
+.btn-icon { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.folder-icon { width: 24px; height: 24px; }
+.select-icon { width: 22px; height: 22px; background-color: currentColor; -webkit-mask: url("touchup-mark.svg") center / contain no-repeat; mask: url("touchup-mark.svg") center / contain no-repeat; }
+.icon-button::after { position: absolute; z-index: 1; top: calc(100% + 7px); left: 50%; padding: 7px 9px; line-height: 1; color: var(--tooltip-text); background: linear-gradient(var(--tooltip-shade), var(--tooltip-shade)), var(--tooltip-fill); border: 1px solid var(--glass-border); border-radius: 7px; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); content: attr(data-tooltip); font-size: 11px; font-weight: 500; white-space: nowrap; opacity: 0; pointer-events: none; transform: translate(-50%, -3px); transition: opacity 120ms, transform 120ms; }
+.primary-actions .icon-button:first-child::after { left: 0; transform: translate(0, -3px); }
+.primary-actions .icon-button:last-child::after { right: 0; left: auto; transform: translate(0, -3px); }
+.icon-button:hover::after, .icon-button:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+/* Mouse tooltips wait (0.5s by default) so they only appear for a real pause; keyboard focus shows them at once. */
+.icon-button:hover:not(:focus-visible)::after { transition: opacity 120ms var(--tooltip-delay, 500ms), transform 120ms var(--tooltip-delay, 500ms); }
+html[data-tooltips="off"] .icon-button::after { display: none; }
+.primary-actions .icon-button:first-child:hover::after, .primary-actions .icon-button:first-child:focus-visible::after, .primary-actions .icon-button:last-child:hover::after, .primary-actions .icon-button:last-child:focus-visible::after { transform: translate(0, 0); }
+.shortcut-hint { margin: 8px 0 20px; color: var(--muted); font: 10px/1.5 var(--font-mono); }
+.queue-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.queue-heading h1 { margin: 0; font-size: 12px; font-weight: 600; }
+.queue-heading .link-button { margin: 0; padding: 2px 0; color: var(--muted); font-size: 10px; }
+.queue-preview { color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.queue-card { display: flex; gap: 10px; margin-bottom: 8px; padding: 10px; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--page-color); }
+.queue-number { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--pink-text); border: 1px solid var(--glass-border); border-radius: 3px; font: 10px/1 var(--font-mono); }
+.queue-card > div { min-width: 0; }
+.queue-card code { display: block; overflow: hidden; color: var(--muted); font: 9px/1.5 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.queue-card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 4px 0 0; color: var(--text); font-size: 11px; line-height: 1.6; }
+.send-area { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--glass-border); }
+.send-button { justify-content: space-between; background: var(--accent-fill); color: var(--accent-text); border-color: transparent; }
+.send-button:hover:not(:disabled) { background: var(--accent-fill-hover); }
+.send-button:disabled { opacity: .5; cursor: not-allowed; }
+.send-area p { margin: 9px 0 0; color: var(--muted); font-size: 9px; text-align: center; }
+#message { min-height: 0; margin: 0; color: var(--pink-text); font-size: 12px; line-height: 1.45; text-align: center; }
+#message:not(:empty) { margin-top: 9px; }
+
+.settings-header { display: flex; align-items: center; gap: 10px; }
+.settings-header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+.back-button { display: grid; margin-left: -6px; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
+.back-button:hover { background: var(--button-fill-hover); }
+.back-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.setting { min-width: 0; margin: 0; padding: 0; border: 0; }
+.setting h2, .setting legend { margin: 0 0 10px; padding: 0; font-size: 13px; font-weight: 700; }
+.text-button { min-height: 40px; }
+.text-button[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-text); }
+.setting-status { min-height: 0; margin: 8px 0 0; font-size: 12px; line-height: 1.4; text-align: center; }
+.link-button { display: block; margin: 8px auto 0; padding: 2px 4px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-decoration: underline; text-shadow: inherit; cursor: pointer; }
+.link-button:disabled { text-decoration: none; cursor: default; }
+.theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.theme-options label { position: relative; display: block; }
+.theme-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme-options span { display: grid; place-items: center; min-height: 40px; line-height: 1; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); font-size: 13px; font-weight: 600; transition: background-color 150ms ease; }
+.theme-options input:hover + span { background: var(--button-fill-hover); }
+.theme-options input:checked + span { background: var(--accent-fill); color: var(--accent-text); }
+
+@media (prefers-reduced-transparency: reduce) {
+	.button, .icon-button::after { background: var(--solid-fill); }
+}
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { transition-duration: 0.01ms !important; }
+	.button:hover { transform: none; }
+}
