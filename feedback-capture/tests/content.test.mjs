@@ -8,6 +8,8 @@ const source = readFileSync(new URL("../extension/content.js", import.meta.url),
 class Element {
   constructor() {
     this.style = {};
+    this.dataset = {};
+    this.children = [];
     this.hidden = true;
     this.listeners = new Map();
     this.measurements = 0;
@@ -30,7 +32,8 @@ class Element {
     return this.shadow;
   }
   contains(target) { return this === target; }
-  append(child) { this.lastChild = child; }
+  append(...children) { this.lastChild = children.at(-1); this.children.push(...children); }
+  setAttribute() {}
   remove() { this.removed = true; }
   getBoundingClientRect() { this.measurements++; return { left: 1, top: 2, width: 30, height: 40 }; }
 }

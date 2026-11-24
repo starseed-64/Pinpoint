@@ -9,7 +9,10 @@ import { join } from "node:path";
 
 const projectRoot = await mkdtemp(join(tmpdir(), "pinpoint-api-test-"));
 process.env.FEEDBACK_PROJECT_ROOT = projectRoot;
-const { GET, POST, DELETE } = await import("../src/pages/api/feedback.ts");
+const { GET, POST, PUT, DELETE } = await import("../src/pages/api/feedback.ts");
+const { POST: openFolder } = await import("../src/pages/api/open-folder.ts");
+const { GET: getTheme, PUT: putTheme } = await import("../src/pages/api/theme.ts");
+const { GET: getScreenshot, PUT: putScreenshot } = await import("../src/pages/api/screenshot.ts");
 const inbox = join(projectRoot, "Pinbox");
 const indexPath = join(inbox, ".pinbox-pages.json");
 after(() => rm(projectRoot, { recursive: true, force: true }));
@@ -274,4 +277,136 @@ test("reading an empty inbox does not create its directory", async () => {
   const count = await GET({ request: new Request("http://127.0.0.1/api/feedback?count=1") });
   assert.deepEqual(await count.json(), { count: 0 });
   await assert.rejects(stat(inbox), { code: "ENOENT" });
+});
+
+test("editing a fix rewrites only the fix text, keeps page context, and rejects invalid edits", async () => {
+  const first = await save("https://example.com/a", "Original fix");
+  const second = await save("https://example.com/b", "Other fix");
+  const edit = (name, body) => PUT({
+    request: new Request(`http://127.0.0.1/api/feedback?name=${encodeURIComponent(name)}`, { method: "PUT", body: typeof body === "string" ? body : JSON.stringify(body) }),
+  });
+
+  const response = await edit(first, { fix: "  Line one\n\nLine two  " });
+  assert.equal(response.status, 200);
+  assert.equal(await readFile(join(inbox, first), "utf8"), "Page: https://example.com/a\n**Target:** #save\n**Fix:** Line one\n\nLine two\n");
+  assert.match(await readFile(join(inbox, second), "utf8"), /\*\*Fix:\*\* Other fix\n$/);
+
+  for (const body of [{ fix: "   " }, { fix: "x".repeat(5001) }, { other: "x" }, "not json"]) {
+    assert.equal((await edit(first, body)).status, 400);
+  }
+  assert.equal((await edit("../escape.md", { fix: "x" })).status, 400);
+  assert.equal((await edit("fix-missing.md", { fix: "x" })).status, 404);
+  assert.match(await readFile(join(inbox, first), "utf8"), /Line one/);
+});
+
+test("opening the Inbox folder is refused unless the request comes from the Inbox page itself", async () => {
+  for (const headers of [{}, { Host: "127.0.0.1:4321" }, { Host: "127.0.0.1:4321", Origin: "https://evil.example" }]) {
+    const response = await openFolder({ request: new Request("http://127.0.0.1:4321/api/open-folder", { method: "POST", headers }) });
+    assert.equal(response.status, 403);
+  }
+});
+
+test("the chosen theme is stored for the Inbox page and unknown themes are rejected", async () => {
+  assert.deepEqual(await (await getTheme({})).json(), { theme: "glass" });
+  const put = (body) => putTheme({ request: new Request("http://127.0.0.1/api/theme", { method: "PUT", headers: { "Content-Type": "application/json" }, body }) });
+  assert.equal((await put(JSON.stringify({ theme: "vice" }))).status, 200);
+  assert.deepEqual(await (await getTheme({})).json(), { theme: "vice" });
+  for (const body of [JSON.stringify({ theme: "neon" }), "not json", JSON.stringify({})]) assert.equal((await put(body)).status, 400);
+  assert.deepEqual(await (await getTheme({})).json(), { theme: "vice" });
+  assert.equal((await put(JSON.stringify({ theme: "glass" }))).status, 200);
+});
+
+const pngBytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("not a real picture")]);
+const listItems = async () => (await (await GET({ request: new Request("http://127.0.0.1/api/feedback") })).json()).items;
+
+test("a type is saved on the note, survives edits and page sync, and unknown types are ignored", async () => {
+  const post = async (tag, url) => {
+    const response = await POST({ request: new Request("http://127.0.0.1/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ page: { url }, element: { tag: "a", selector: "#a" }, comment: "Change it", tag }),
+    }) });
+    assert.equal(response.status, 201);
+    return (await response.json()).name;
+  };
+  const typed = await post("layout", "https://example.com/a");
+  const untyped = await post("nonsense", "https://example.com/b");
+  const content = async (name) => (await listItems()).find((item) => item.name === name).content;
+  assert.equal(await content(typed), "Page: https://example.com/a\n**Target:** #a\n**Type:** Layout\n**Fix:** Change it\n");
+  assert.doesNotMatch(await content(untyped), /Type:/);
+  const edit = await PUT({ request: new Request(`http://127.0.0.1/api/feedback?name=${typed}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fix: "Edited" }) }) });
+  assert.equal(edit.status, 200);
+  assert.match(await content(typed), /\*\*Type:\*\* Layout\n\*\*Fix:\*\* Edited\n$/);
+  await post("performance", "https://example.com/c");
+  assert.equal(await post("bug", "https://example.com/d").then(content).then((text) => /Type:/.test(text)), false, "retired categories are not accepted for new notes");
+  assert.match(await readFile(join(inbox, typed), "utf8"), /\*\*Type:\*\* Layout/);
+});
+
+test("a fix's category can be changed or cleared while editing, and unknown categories are rejected", async () => {
+  const name = await save("https://example.com/a", "Original");
+  const edit = (body) => PUT({ request: new Request(`http://127.0.0.1/api/feedback?name=${name}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+  const read = () => readFile(join(inbox, name), "utf8");
+  assert.equal((await edit({ fix: "Reworded", type: "media" })).status, 400, "category values are the capitalised names");
+  assert.equal((await edit({ fix: "Reworded", type: "Logic" })).status, 400, "retired categories cannot be chosen");
+  assert.equal((await edit({ fix: "Reworded", type: "Interaction" })).status, 200);
+  assert.equal(await read(), "**Target:** #save\n**Type:** Interaction\n**Fix:** Reworded\n");
+  assert.equal((await edit({ fix: "Again" })).status, 200);
+  assert.match(await read(), /\*\*Type:\*\* Interaction\n\*\*Fix:\*\* Again\n$/, "editing only the fix keeps the category");
+  assert.equal((await edit({ fix: "Again", type: "Performance" })).status, 200);
+  assert.equal(await read(), "**Target:** #save\n**Type:** Performance\n**Fix:** Again\n");
+  assert.equal((await edit({ fix: "Again", type: "" })).status, 200);
+  assert.equal(await read(), "**Target:** #save\n**Fix:** Again\n");
+});
+
+test("the extension offers the same categories as the Inbox", async () => {
+  const { categories } = await import("../src/lib/categories.ts");
+  for (const file of ["extension/content.js"]) {
+    const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+    for (const { name, summary } of categories) {
+      assert(source.includes(`name: "${name}", summary: "${summary}"`), `${file} lists ${name}: ${summary}`);
+    }
+    assert.doesNotMatch(source, /name: "Logic"/);
+  }
+});
+
+test("screenshots are stored beside their note, listed, validated, and removed with it", async () => {
+  const name = await save("https://example.com/a", "With picture");
+  const other = await save("https://example.com/a", "Without picture");
+  const put = (target, body) => putScreenshot({ request: new Request(`http://127.0.0.1/api/screenshot?name=${target}`, { method: "PUT", headers: { "Content-Type": "image/png" }, body }) });
+  assert.equal((await put(name, "plain text")).status, 400);
+  assert.equal((await put("fix-0-missing.md", pngBytes)).status, 404);
+  assert.equal((await put("../escape.md", pngBytes)).status, 400);
+  assert.equal((await put(name, Buffer.concat([pngBytes, Buffer.alloc(4_000_001)]))).status, 413);
+  assert.equal((await put(name, pngBytes)).status, 200);
+  const items = await listItems();
+  assert.deepEqual(items.map((item) => [item.name, item.screenshot === true]).sort(), [[name, true], [other, false]].sort());
+  const served = await getScreenshot({ request: new Request(`http://127.0.0.1/api/screenshot?name=${name}`) });
+  assert.equal(served.headers.get("content-type"), "image/png");
+  assert((Buffer.from(await served.arrayBuffer())).equals(pngBytes));
+  assert.equal((await getScreenshot({ request: new Request(`http://127.0.0.1/api/screenshot?name=${other}`) })).status, 404);
+  const remove = await DELETE({ request: new Request(`http://127.0.0.1/api/feedback?name=${name}`, { method: "DELETE" }) });
+  assert.equal(remove.status, 204);
+  assert.deepEqual((await readdir(inbox)).filter((file) => file.endsWith(".png")), []);
+  await put(other, pngBytes);
+  await DELETE({ request: new Request("http://127.0.0.1/api/feedback?all=1", { method: "DELETE" }) });
+  assert.deepEqual((await readdir(inbox)).filter((file) => file.endsWith(".png")), []);
+});
+
+test("fixes list newest first, legacy notes order by file time, and edits never change the order", async () => {
+  const oldest = join(inbox, "fix-zzzzzzzz.md");
+  await fs.mkdir(inbox, { recursive: true });
+  await writeFile(oldest, "**Target:** #old\n**Fix:** Legacy\n");
+  const past = new Date(Date.now() - 60_000);
+  await fs.utimes(oldest, past, past);
+  const first = await save("https://example.com/a", "First");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const second = await save("https://example.com/a", "Second");
+  const names = async () => (await (await GET({ request: new Request("http://127.0.0.1/api/feedback") })).json()).items.map((item) => item.name);
+
+  assert.deepEqual(await names(), [second, first, "fix-zzzzzzzz.md"]);
+  for (const name of ["fix-zzzzzzzz.md", first]) {
+    const response = await PUT({ request: new Request(`http://127.0.0.1/api/feedback?name=${name}`, { method: "PUT", body: JSON.stringify({ fix: "Edited" }) }) });
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(await names(), [second, first, "fix-zzzzzzzz.md"]);
 });

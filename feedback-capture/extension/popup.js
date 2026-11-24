@@ -1,70 +1,164 @@
 const selectButton = document.getElementById("select-element");
 const inboxButton = document.getElementById("open-inbox");
-const fixEverythingButton = document.getElementById("fix-everything");
+const settingsButton = document.getElementById("open-settings");
+const closeSettingsButton = document.getElementById("close-settings");
+const mainView = document.getElementById("main-view");
+const settingsView = document.getElementById("settings-view");
 const message = document.getElementById("message");
 const shortcutHint = document.getElementById("shortcut-hint");
 const inboxCount = document.getElementById("inbox-count");
+const recordShortcutButton = document.getElementById("record-shortcut");
+const resetShortcutButton = document.getElementById("reset-shortcut");
+const shortcutStatus = document.getElementById("shortcut-status");
+const themeInputs = document.querySelectorAll('input[name="theme"]');
 const inboxOrigins = ["http://127.0.0.1/*", "http://localhost/*"];
-const isMac = /Mac|iPhone|iPad/i.test(`${navigator.platform} ${navigator.userAgent}`);
+let inboxAccess = false;
+let accessChecked = false;
+let recording = false;
 
-function formatShortcut(shortcut) {
-  return shortcut.split("+").map((key) => {
-    if (isMac && key === "Alt") return "Option";
-    if (isMac && key === "Ctrl") return "Command";
-    if (isMac && key === "MacCtrl") return "Control";
-    if (!isMac && key === "MacCtrl") return "Ctrl";
-    return key;
-  }).join(" + ");
+async function refreshShortcut() {
+  let shortcut = "";
+  try {
+    const commands = await browser.commands.getAll();
+    shortcut = commands.find((command) => command.name === commandName)?.shortcut ?? "";
+  } catch {
+    shortcut = defaultShortcut;
+  }
+  shortcutHint.textContent = `Shortcut: ${formatShortcut(shortcut || defaultShortcut)}`;
+  recordShortcutButton.textContent = shortcut ? formatShortcut(shortcut) : "Not assigned";
+  const isCustom = shortcut !== defaultShortcut;
+  resetShortcutButton.disabled = !isCustom;
+  resetShortcutButton.textContent = isCustom ? "Reset to Default" : "Click, then press your new keys.";
 }
 
-const defaultShortcut = isMac ? "Option + Shift + P" : "Alt + Shift + P";
-
-browser.permissions.contains({ origins: inboxOrigins }).then(async (hasAccess) => {
-  if (!hasAccess) {
-    inboxCount.textContent = "Grant Pinbox access in Pinpoint settings";
+async function refreshCount() {
+  if (!inboxAccess) {
+    inboxCount.textContent = "Grant Inbox access in Pinpoint settings";
     return;
   }
-  const response = await fetch("http://127.0.0.1:4321/api/feedback?count=1", { cache: "no-store" });
-  if (!response.ok) throw new Error("Inbox unavailable");
-  const result = await response.json();
-  if (!Number.isSafeInteger(result.count) || result.count < 0) throw new Error("Invalid inbox count");
-  inboxCount.textContent = `${result.count} ${result.count === 1 ? "change" : "changes"} saved in Pinbox`;
-}).catch(() => {
-  inboxCount.textContent = "Pinbox count unavailable";
-});
+  try {
+    const response = await fetch("http://127.0.0.1:4321/api/feedback?count=1", { cache: "no-store" });
+    if (!response.ok) throw new Error("Inbox unavailable");
+    const result = await response.json();
+    if (!Number.isSafeInteger(result.count) || result.count < 0) throw new Error("Invalid inbox count");
+    inboxCount.textContent = `${result.count} ${result.count === 1 ? "Fix" : "Fixes"} saved in Inbox`;
+  } catch {
+    inboxCount.textContent = "Inbox count unavailable";
+  }
+}
 
-browser.commands.getAll().then((commands) => {
-  const shortcut = commands.find((command) => command.name === "start-element-selection")?.shortcut;
-  shortcutHint.textContent = `Shortcut: ${formatShortcut(shortcut || "Alt+Shift+P")}`;
-}).catch(() => {
-  shortcutHint.textContent = `Shortcut: ${defaultShortcut}`;
-});
+browser.permissions.contains({ origins: inboxOrigins })
+  .then((hasAccess) => { inboxAccess = hasAccess; })
+  .catch(() => { inboxAccess = false; })
+  .then(() => { accessChecked = true; refreshCount(); });
+
+refreshShortcut();
+loadTheme();
+loadSettings().then((settings) => applyTooltipDelay(settings.tooltipDelay));
 
 selectButton.addEventListener("click", async () => {
+  message.textContent = "";
   try {
-    const hasInboxAccess = await browser.permissions.request({ origins: inboxOrigins });
-    if (!hasInboxAccess) throw new Error("Pinbox access is needed to save reports. Grant it in Pinpoint settings.");
+    // The permission prompt needs the click gesture, so it runs on its own; the page is not touched afterwards.
+    if (!inboxAccess) {
+      inboxAccess = await browser.permissions.request({ origins: inboxOrigins });
+      if (!inboxAccess) throw new Error("Inbox access is needed to save reports. Grant it in Pinpoint settings.");
+      refreshCount();
+      if (accessChecked) {
+        message.textContent = "Inbox access granted. Click Select an Element again.";
+        return;
+      }
+    }
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) throw new Error("No active page found.");
     await browser.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
     await browser.tabs.sendMessage(tab.id, { type: "START_SELECTION" });
     window.close();
   } catch (error) {
-    message.textContent = error.message ?? "This page does not allow element selection.";
+    message.textContent = /host permission/i.test(error.message ?? "")
+      ? "Pinpoint can't select elements on this page. Firefox blocks add-ons on pages like about: and addons.mozilla.org."
+      : error.message ?? "This page does not allow element selection.";
   }
 });
 
-function openPinbox() {
+inboxButton.addEventListener("click", () => {
   browser.tabs.create({ url: "http://127.0.0.1:4321/" });
   window.close();
+});
+
+function showView(settings) {
+  stopRecording("");
+  mainView.hidden = settings;
+  settingsView.hidden = !settings;
+  (settings ? closeSettingsButton : settingsButton).focus();
 }
 
-inboxButton.addEventListener("click", openPinbox);
-fixEverythingButton.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText("/Pinpoint");
-    message.textContent = "Your changes are ready for the Agent. /Pinpoint is copied: paste it into your AI Agent chat.";
-  } catch {
-    message.textContent = "Your changes are ready for the Agent. Copy and paste /Pinpoint into your AI Agent chat.";
+settingsButton.addEventListener("click", async () => {
+  const theme = await loadTheme();
+  for (const input of themeInputs) input.checked = input.value === theme;
+  showView(true);
+});
+closeSettingsButton.addEventListener("click", () => showView(false));
+
+for (const input of themeInputs) {
+  input.addEventListener("change", () => {
+    if (input.checked) saveTheme(input.value).catch(() => {});
+  });
+}
+
+function stopRecording(status) {
+  recording = false;
+  recordShortcutButton.setAttribute("aria-pressed", "false");
+  if (status !== undefined) shortcutStatus.textContent = status;
+}
+
+recordShortcutButton.addEventListener("click", () => {
+  if (recording) {
+    stopRecording("");
+    return;
   }
+  recording = true;
+  recordShortcutButton.setAttribute("aria-pressed", "true");
+  recordShortcutButton.textContent = "Press new keys…";
+  shortcutStatus.textContent = "Hold Option, Control or Command and press a key. Escape cancels.";
+});
+
+document.addEventListener("keydown", async (event) => {
+  if (!recording) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === "Escape") {
+    stopRecording("");
+    refreshShortcut();
+    return;
+  }
+  if (["Control", "Alt", "Shift", "Meta", "AltGraph"].includes(event.key)) return;
+  const shortcut = shortcutFromEvent(event);
+  if (!shortcut) {
+    shortcutStatus.textContent = "Use Option, Control or Command with a letter, number or F-key.";
+    return;
+  }
+  stopRecording();
+  try {
+    await browser.commands.update({ name: commandName, shortcut });
+    shortcutStatus.textContent = "Shortcut saved.";
+  } catch {
+    shortcutStatus.textContent = "Firefox did not accept that shortcut. Try another one.";
+  }
+  refreshShortcut();
+}, true);
+
+resetShortcutButton.addEventListener("click", async () => {
+  stopRecording();
+  try {
+    await browser.commands.reset(commandName);
+    shortcutStatus.textContent = "Shortcut reset to default.";
+  } catch {
+    shortcutStatus.textContent = "Could not reset the shortcut.";
+  }
+  refreshShortcut();
+});
+
+document.getElementById("more-settings").addEventListener("click", () => {
+  browser.runtime.openOptionsPage().then(() => window.close()).catch(() => {});
 });

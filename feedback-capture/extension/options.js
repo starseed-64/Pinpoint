@@ -4,26 +4,14 @@ const changeShortcutButton = document.getElementById("change-shortcut");
 const inboxAccessStatus = document.getElementById("inbox-access-status");
 const grantInboxAccessButton = document.getElementById("grant-inbox-access");
 const inboxOrigins = ["http://127.0.0.1/*", "http://localhost/*"];
-const isMac = /Mac|iPhone|iPad/i.test(`${navigator.platform} ${navigator.userAgent}`);
-
-function formatShortcut(shortcut) {
-  return shortcut.split("+").map((key) => {
-    if (isMac && key === "Alt") return "Option";
-    if (isMac && key === "Ctrl") return "Command";
-    if (isMac && key === "MacCtrl") return "Control";
-    if (!isMac && key === "MacCtrl") return "Ctrl";
-    return key;
-  }).join(" + ");
-}
-
 browser.permissions.contains({ origins: inboxOrigins }).then((hasAccess) => {
   inboxAccessStatus.textContent = hasAccess
-    ? "Pinbox access is enabled."
-    : "Grant access so Pinpoint can save and count reports in Pinbox.";
-  grantInboxAccessButton.textContent = hasAccess ? "Pinbox Access Enabled" : "Grant Pinbox Access";
+    ? "Inbox access is enabled."
+    : "Grant access so Pinpoint can save and count reports in Inbox.";
+  grantInboxAccessButton.textContent = hasAccess ? "Inbox Access Enabled" : "Grant Inbox Access";
   grantInboxAccessButton.disabled = hasAccess;
 }).catch(() => {
-  inboxAccessStatus.textContent = "Could not check Pinbox access.";
+  inboxAccessStatus.textContent = "Could not check Inbox access.";
 });
 
 grantInboxAccessButton.addEventListener("click", async () => {
@@ -31,14 +19,14 @@ grantInboxAccessButton.addEventListener("click", async () => {
   try {
     const granted = await browser.permissions.request({ origins: inboxOrigins });
     inboxAccessStatus.textContent = granted
-      ? "Pinbox access is enabled."
+      ? "Inbox access is enabled."
       : "Access was not granted. Pinpoint cannot save reports without it.";
     if (granted) {
-      grantInboxAccessButton.textContent = "Pinbox Access Enabled";
+      grantInboxAccessButton.textContent = "Inbox Access Enabled";
       grantInboxAccessButton.disabled = true;
     }
   } catch {
-    inboxAccessStatus.textContent = "Firefox could not request Pinbox access. Try again from these settings.";
+    inboxAccessStatus.textContent = "Firefox could not request Inbox access. Try again from these settings.";
   }
 });
 
@@ -56,5 +44,57 @@ changeShortcutButton.addEventListener("click", async () => {
     await browser.commands.openShortcutSettings();
   } catch {
     shortcutMessage.textContent = "Open Firefox Add-ons and choose Manage Extension Shortcuts.";
+  }
+});
+
+const themeInputs = document.querySelectorAll('input[name="theme"]');
+loadTheme().then((theme) => {
+  for (const input of themeInputs) input.checked = input.value === theme;
+});
+for (const input of themeInputs) {
+  input.addEventListener("change", () => {
+    if (input.checked) saveTheme(input.value).catch(() => {});
+  });
+}
+
+
+const tooltipDelaySelect = document.getElementById("tooltip-delay");
+const autoOpenInput = document.getElementById("auto-open-inbox");
+const screenshotInput = document.getElementById("include-screenshot");
+const resetAllButton = document.getElementById("reset-all");
+const resetStatus = document.getElementById("reset-status");
+
+function showSettings(settings) {
+  tooltipDelaySelect.value = settings.tooltipDelay;
+  autoOpenInput.checked = settings.autoOpenInbox === true;
+  screenshotInput.checked = settings.screenshot === true;
+  for (const input of themeInputs) input.checked = input.value === settings.theme;
+}
+
+function bindSetting(element, key, read) {
+  element.addEventListener("change", () => {
+    browser.storage.local.set({ [key]: read(element) }).catch(() => {});
+  });
+}
+
+bindSetting(tooltipDelaySelect, "tooltipDelay", (element) => element.value);
+bindSetting(autoOpenInput, "autoOpenInbox", (element) => element.checked);
+bindSetting(screenshotInput, "screenshot", (element) => element.checked);
+loadSettings().then(showSettings);
+
+resetAllButton.addEventListener("click", async () => {
+  try {
+    await browser.storage.local.clear();
+    await browser.commands.reset(commandName).catch(() => {});
+    applyTheme(settingDefaults.theme);
+    pushTheme(settingDefaults.theme);
+    showSettings(settingDefaults);
+    resetStatus.textContent = "All settings were reset to their defaults.";
+    browser.commands.getAll().then((commands) => {
+      const shortcut = commands.find((command) => command.name === commandName)?.shortcut;
+      currentShortcut.textContent = shortcut ? formatShortcut(shortcut) : "Not assigned";
+    }).catch(() => {});
+  } catch {
+    resetStatus.textContent = "Could not reset the settings. Try again.";
   }
 });

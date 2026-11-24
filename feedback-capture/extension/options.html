@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#080b10" />
+    <meta name="theme-color" content="#8b00ff" />
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="options.css" />
     <title>Pinpoint Settings</title>
   </head>
   <body>
-    <main class="settings">
+    <div class="blob blob--teal" aria-hidden="true"></div>
+    <div class="blob blob--pink" aria-hidden="true"></div>
+    <main class="settings card">
       <header class="brand">
-        <picture>
-          <source srcset="pinpoint-logo-dark.png" media="(prefers-color-scheme: dark)" />
-          <img src="pinpoint-logo-light.png" alt="Pinpoint" />
-        </picture>
+        <img class="brand-logo" src="pinpoint-logo-dark.png" alt="Pinpoint" />
         <div>
           <p class="eyebrow">PINPOINT</p>
           <h1>Settings</h1>
@@ -22,37 +22,74 @@
 
       <section class="inbox-access-setting" aria-labelledby="inbox-access-title">
         <div>
-          <h2 id="inbox-access-title">Pinbox access</h2>
+          <h2 id="inbox-access-title">Inbox access</h2>
           <p id="inbox-access-status" role="status" aria-live="polite">Checking access…</p>
         </div>
-        <button id="grant-inbox-access" class="settings-action" type="button">Grant Pinbox Access</button>
+        <button id="grant-inbox-access" class="button settings-action" type="button">Grant Inbox Access</button>
       </section>
 
       <section class="shortcut-setting" aria-labelledby="shortcut-title">
         <div class="shortcut-copy">
           <h2 id="shortcut-title">Element selection shortcut</h2>
           <p>Current shortcut: <kbd id="current-shortcut">Loading…</kbd></p>
-          <div class="shortcut-defaults">
-            <span>Mac default <kbd>Option + Shift + P</kbd></span>
-            <span>Windows default <kbd>Alt + Shift + P</kbd></span>
-          </div>
           <p id="shortcut-message" class="shortcut-message" role="status" aria-live="polite"></p>
         </div>
-        <button id="change-shortcut" class="shortcut-action" type="button">Change shortcut</button>
+        <button id="change-shortcut" class="button shortcut-action" type="button">Change shortcut</button>
       </section>
 
-      <section class="inbox-setting" aria-labelledby="inbox-title">
+      <section class="theme-setting" aria-labelledby="theme-title">
         <div>
-          <h2 id="inbox-title">Pinbox</h2>
-          <p>Review locally saved reports and send the batch to your coding agent.</p>
+          <h2 id="theme-title">UI Theme</h2>
+          <p>Applies to the Pinpoint popup, settings and the report panel.</p>
         </div>
-        <a class="open-inbox" href="http://127.0.0.1:4321/" target="_blank" rel="noopener noreferrer">
-          Open Pinbox <span aria-hidden="true">↗</span>
-        </a>
+        <div class="theme-options" role="radiogroup" aria-labelledby="theme-title">
+          <label><input type="radio" name="theme" value="glass" /><span>Glass</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="vice" /><span>Vice City</span></label>
+        </div>
       </section>
 
-      <p class="hint">Start Pinpoint.command if Pinbox is not running. Reports stay on this computer in <code>Pinbox/</code>.</p>
+      <section class="pref" aria-labelledby="tooltip-title">
+        <div>
+          <h2 id="tooltip-title">Popup tooltips</h2>
+          <p>How long to hover over a popup button before its label appears.</p>
+        </div>
+        <select id="tooltip-delay" class="select" aria-labelledby="tooltip-title">
+          <option value="0">Instantly</option>
+          <option value="500">After 0.5 seconds</option>
+          <option value="2000">After 2 seconds</option>
+          <option value="off">Never</option>
+        </select>
+      </section>
+
+      <section class="pref" aria-labelledby="auto-open-title">
+        <div>
+          <h2 id="auto-open-title">Open Inbox after saving</h2>
+          <p>Open the Inbox in a new tab every time you save a fix.</p>
+        </div>
+        <input id="auto-open-inbox" class="check" type="checkbox" aria-labelledby="auto-open-title" />
+      </section>
+
+      <section class="pref" aria-labelledby="screenshot-title">
+        <div>
+          <h2 id="screenshot-title">Include a screenshot</h2>
+          <p>Save a picture of the selected element with each fix, so your AI can see what you mean. It stays on this computer.</p>
+        </div>
+        <input id="include-screenshot" class="check" type="checkbox" aria-labelledby="screenshot-title" />
+      </section>
+
+      <section class="pref" aria-labelledby="reset-title">
+        <div>
+          <h2 id="reset-title">Reset all settings</h2>
+          <p id="reset-status" role="status" aria-live="polite">Restore every Pinpoint setting, including the shortcut, to its default.</p>
+        </div>
+        <button id="reset-all" class="button" type="button">Reset</button>
+      </section>
+
+      <p class="hint">Start Pinpoint.command if Inbox is not running. Reports stay on this computer in the <code>Pinbox/</code> folder.</p>
     </main>
+    <script src="shared.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff176" />
+      <stop offset="0.45" stop-color="#ff9a3c" />
+      <stop offset="1" stop-color="#ff2d95" />
+    </linearGradient>
+    <mask id="slats">
+      <rect width="200" height="200" fill="#fff" />
+      <rect y="112" width="200" height="3" fill="#000" />
+      <rect y="128" width="200" height="5" fill="#000" />
+      <rect y="145" width="200" height="7" fill="#000" />
+      <rect y="163" width="200" height="9" fill="#000" />
+      <rect y="183" width="200" height="12" fill="#000" />
+    </mask>
+  </defs>
+  <circle cx="100" cy="100" r="100" fill="url(#sun)" mask="url(#slats)" />
+</svg>

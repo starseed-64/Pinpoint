@@ -73,6 +73,11 @@ else
   npm --prefix "$CAPTURE_DIR" run name:firefox
 fi
 
+RELEASED_XPI="$PROJECT_ROOT/releases/Pinpoint_v$EXTENSION_VERSION.xpi"
+if [[ ! -f "$SIGNED_XPI" && -f "$RELEASED_XPI" ]]; then
+  cp "$RELEASED_XPI" "$SIGNED_XPI"
+fi
+
 signed_version=""
 if [[ -f "$SIGNED_XPI" ]]; then
   if ! signed_version="$(unzip -p "$SIGNED_XPI" manifest.json | node -e 'let json = ""; process.stdin.on("data", chunk => json += chunk); process.stdin.on("end", () => { try { console.log(JSON.parse(json).version); } catch (error) { console.error("Could not read the signed add-on manifest.", error.message); process.exitCode = 1; } });')"; then

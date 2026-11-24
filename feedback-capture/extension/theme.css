@@ -1,0 +1,109 @@
+/* Shared UI themes for the popup, settings page and Inbox page. Select with <html data-theme="…">. */
+:root, :root[data-theme="glass"] {
+	color-scheme: dark;
+	--text: #ffffff;
+	--page-color: #4c0789;
+	--page-image: linear-gradient(135deg, #074789 0%, #4c0789 50%, #861153 100%);
+	--popup-shade: rgba(0, 0, 0, 0.3);
+	--glass-fill: rgba(255, 255, 255, 0.15);
+	--glass-border: rgba(255, 255, 255, 0.2);
+	--button-fill: rgba(255, 255, 255, 0.1);
+	--button-fill-hover: rgba(255, 255, 255, 0.2);
+	--accent-fill: rgba(255, 20, 147, 0.55);
+	--accent-fill-hover: rgba(255, 20, 147, 0.75);
+	--blob-teal: #20b2aa;
+	--blob-pink: #ff1493;
+	--blob-opacity: 0.6;
+	--text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+	--pink-text: #ffe0f0;
+	--solid-fill: rgba(30, 20, 60, 0.85);
+	--tooltip-fill: #7a2ad6;
+	--tooltip-shade: rgba(0, 0, 0, 0.5);
+	--tooltip-text: #ffffff;
+	--field-bg: rgba(255, 255, 255, 0.15);
+	--field-border: rgba(255, 255, 255, 0.3);
+	--code-bg: rgba(15, 8, 40, 0.55);
+	--fix-text: #ff66b2;
+	--dialog-bg: linear-gradient(135deg, rgba(0, 128, 255, 0.94) 0%, rgba(139, 0, 255, 0.94) 50%, rgba(255, 20, 147, 0.94) 100%);
+}
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--text: #f3f3f7;
+	--page-color: #16161d;
+	--page-image: none;
+	--popup-shade: transparent;
+	--glass-fill: rgba(255, 255, 255, 0.05);
+	--glass-border: rgba(255, 255, 255, 0.14);
+	--button-fill: rgba(255, 255, 255, 0.07);
+	--button-fill-hover: rgba(255, 255, 255, 0.14);
+	--accent-fill: #d6197a;
+	--accent-fill-hover: #ec2a8f;
+	--blob-opacity: 0;
+	--text-shadow: none;
+	--pink-text: #ffb3d9;
+	--solid-fill: #1d1d27;
+	--tooltip-fill: #55557a;
+	--tooltip-shade: rgba(0, 0, 0, 0.5);
+	--tooltip-text: #ffffff;
+	--field-bg: rgba(255, 255, 255, 0.06);
+	--field-border: rgba(255, 255, 255, 0.2);
+	--code-bg: rgba(0, 0, 0, 0.3);
+	--fix-text: #ff66b2;
+	--dialog-bg: #1d1d27;
+}
+:root[data-theme="light"] {
+	color-scheme: light;
+	--text: #1b1b25;
+	--page-color: #f5f5f9;
+	--page-image: none;
+	--popup-shade: transparent;
+	--glass-fill: rgba(255, 255, 255, 0.85);
+	--glass-border: rgba(0, 0, 0, 0.14);
+	--button-fill: rgba(0, 0, 0, 0.05);
+	--button-fill-hover: rgba(0, 0, 0, 0.1);
+	--accent-fill: #d6197a;
+	--accent-fill-hover: #b8126a;
+	--blob-opacity: 0;
+	--text-shadow: none;
+	--pink-text: #b8126a;
+	--solid-fill: #ffffff;
+	--tooltip-fill: #9a9ab8;
+	--tooltip-shade: rgba(255, 255, 255, 0.5);
+	--tooltip-text: #1b1b25;
+	--field-bg: rgba(0, 0, 0, 0.04);
+	--field-border: rgba(0, 0, 0, 0.25);
+	--code-bg: rgba(0, 0, 0, 0.05);
+	--fix-text: #b8126a;
+	--dialog-bg: #ffffff;
+}
+/* GTA VI-inspired: neon Vice City sunset with a striped sun, palm silhouettes, hot pink and orange gradients, and glowing text. */
+:root[data-theme="vice"] {
+	color-scheme: dark;
+	--text: #ffffff;
+	--page-color: #7a1a9a;
+	--page-image: url("vice-palm-left.svg"), url("vice-palm-right.svg"), url("vice-sun.svg"), linear-gradient(180deg, #1b0646 0%, #5a1496 30%, #c4208f 58%, #ff4f8b 78%, #ff9a3c 100%);
+	--page-size: auto 55%, auto 55%, auto 34%, auto;
+	--page-position: left bottom, right bottom, center 100%, 0 0;
+	--page-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+	--popup-shade: rgba(12, 0, 34, 0.1);
+	--glass-fill: rgba(22, 0, 56, 0.5);
+	--glass-border: rgba(255, 140, 210, 0.5);
+	--button-fill: rgba(22, 0, 56, 0.72);
+	--button-fill-hover: rgba(255, 255, 255, 0.22);
+	--accent-fill: linear-gradient(135deg, #ff2d95 0%, #ff6b3d 55%, #ffb347 100%);
+	--accent-fill-hover: linear-gradient(135deg, #ff5cab 0%, #ff8a55 55%, #ffc971 100%);
+	--blob-teal: #19e3ff;
+	--blob-pink: #ff2d95;
+	--blob-opacity: 0.45;
+	--text-shadow: 0 0 10px rgba(255, 45, 149, 0.6), 0 1px 2px rgba(20, 0, 50, 0.6);
+	--pink-text: #ffe3a8;
+	--solid-fill: #2a0a5e;
+	--tooltip-fill: linear-gradient(135deg, #8a1fb0 0%, #e0268f 100%);
+	--tooltip-shade: rgba(0, 0, 0, 0.5);
+	--tooltip-text: #ffffff;
+	--field-bg: rgba(22, 0, 56, 0.55);
+	--field-border: rgba(255, 140, 210, 0.55);
+	--code-bg: rgba(22, 0, 56, 0.62);
+	--fix-text: #5ff3ff;
+	--dialog-bg: linear-gradient(180deg, #1b0646 0%, #5a1496 40%, #c4208f 80%, #ff4f8b 100%);
+}

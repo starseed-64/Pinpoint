@@ -3,31 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="popup.css" />
     <title>Pinpoint</title>
   </head>
   <body>
-    <main>
-      <div class="popup-brand">
-        <picture>
-          <source srcset="pinbox-logo-dark.png" media="(prefers-color-scheme: dark)" />
-          <img class="brand-logo" src="pinbox-logo-light.png" alt="Pinbox" />
-        </picture>
-      </div>
-      <p class="description">Select an element and describe the fix.</p>
-      <p id="inbox-count" class="inbox-count" role="status" aria-live="polite">Checking Pinbox…</p>
-      <div class="primary-actions">
-        <button id="select-element" class="icon-button primary" type="button" aria-label="Select an Element" title="Select an Element" data-tooltip="Select an Element">
-          <span class="plus-icon" aria-hidden="true">+</span>
-        </button>
-        <button id="open-inbox" class="icon-button secondary" type="button" aria-label="Open Pinbox" title="Open Pinbox" data-tooltip="Open Pinbox">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 8.5h6l2 2h9v8h-17zM3.5 8.5v-2h6l2 2" /></svg>
-        </button>
-        <button id="fix-everything" class="fix-everything" type="button">Fix Everything</button>
-      </div>
-      <p id="shortcut-hint" class="shortcut-hint" aria-live="polite"></p>
-      <p id="message" role="status" aria-live="polite"></p>
+    <div class="blob blob--teal" aria-hidden="true"></div>
+    <div class="blob blob--pink" aria-hidden="true"></div>
+    <main class="card">
+      <section id="main-view">
+        <div class="popup-brand">
+          <img class="brand-logo" src="pinbox-logo-dark.png" alt="Pinpoint" />
+        </div>
+        <div class="divider" aria-hidden="true"></div>
+        <p id="inbox-count" class="inbox-count" role="status" aria-live="polite">Checking Inbox…</p>
+        <div class="primary-actions">
+          <button id="select-element" class="button icon-button primary" type="button" aria-label="Select an Element to fix" data-tooltip="Select an Element to fix">
+            <span class="btn-icon select-icon" aria-hidden="true"></span>
+          </button>
+          <button id="open-inbox" class="button icon-button secondary" type="button" aria-label="Open Inbox" data-tooltip="Open Inbox">
+            <svg class="btn-icon folder-icon" aria-hidden="true" viewBox="2.5 3 19 19"><path d="M3.5 8.5h6l2 2h9v8h-17zM3.5 8.5v-2h6l2 2" /></svg>
+          </button>
+          <button id="open-settings" class="button icon-button secondary" type="button" aria-label="Settings" data-tooltip="Settings">
+            <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+          </button>
+        </div>
+        <p id="shortcut-hint" class="shortcut-hint" aria-live="polite"></p>
+        <p id="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="settings-view" hidden>
+        <header class="settings-header">
+          <button id="close-settings" class="back-button" type="button" aria-label="Back" title="Back">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <h1>Settings</h1>
+        </header>
+        <div class="divider" aria-hidden="true"></div>
+        <fieldset class="setting theme-setting">
+          <legend id="theme-title">UI Theme</legend>
+          <div class="theme-options">
+            <label><input type="radio" name="theme" value="glass" /><span>Glass</span></label>
+            <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+            <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+            <label><input type="radio" name="theme" value="vice" /><span>Vice City</span></label>
+          </div>
+        </fieldset>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="setting">
+          <h2 id="shortcut-title">Shortcut</h2>
+          <button id="record-shortcut" class="button text-button" type="button" aria-describedby="shortcut-status">Loading…</button>
+          <p id="shortcut-status" class="setting-status" role="status" aria-live="polite"></p>
+          <button id="reset-shortcut" class="link-button" type="button" disabled>Click, then press your new keys.</button>
+        </div>
+        <div class="divider" aria-hidden="true"></div>
+        <button id="more-settings" class="link-button" type="button">More settings…</button>
+      </section>
     </main>
+    <script src="shared.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

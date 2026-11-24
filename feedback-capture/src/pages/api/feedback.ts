@@ -1,17 +1,19 @@
 import type { APIRoute } from "astro";
 import { createHash, randomUUID } from "node:crypto";
-import { chmod, mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, rename, rm, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { categories, retiredCategories } from "../../lib/categories.ts";
+import { inboxDirectory } from "../../lib/inbox.ts";
 
 export const prerender = false;
 
-const inboxDirectory = resolve(
-  process.env.FEEDBACK_PROJECT_ROOT ?? resolve(process.cwd(), ".."),
-  "Pinbox",
-);
 const pageIndexPath = resolve(inboxDirectory, ".pinbox-pages.json");
 const maxFeedbackBytes = 16_000;
 type Note = { name: string; content: string };
+const noteTypes = new Set<string>(categories.map((category) => category.name));
+const preservedTypes = new Set<string>([...noteTypes, ...retiredCategories]);
+// A screenshot shares its note's name, with a .png extension.
+const screenshotName = (noteName: string) => noteName.replace(/\.md$/, ".png");
 let inboxOperation: Promise<void> = Promise.resolve();
 
 function withInboxLock<T>(operation: () => Promise<T>) {
@@ -29,9 +31,23 @@ function storageError(error: unknown) {
   return Response.json({ error: "Could not access the saved bugs. Check the server logs and folder permissions." }, { status: 500 });
 }
 
+// New notes carry their creation time in the filename; older notes fall back to their file time.
+async function creationTime(name: string) {
+  const stamped = /^fix-(\d{13})-/.exec(name);
+  if (stamped) return Number(stamped[1]);
+  try {
+    return (await stat(resolve(inboxDirectory, name))).mtimeMs;
+  } catch (error) {
+    if (isMissingFile(error)) return 0;
+    throw error;
+  }
+}
+
 async function listFilenames() {
   try {
-    return (await readdir(inboxDirectory)).filter((filename) => filename.endsWith(".md")).sort().reverse();
+    const names = (await readdir(inboxDirectory)).filter((filename) => filename.endsWith(".md"));
+    const times = new Map(await Promise.all(names.map(async (name) => [name, await creationTime(name)] as const)));
+    return names.sort((a, b) => (times.get(b)! - times.get(a)!) || b.localeCompare(a));
   } catch (error) {
     if (isMissingFile(error)) return [];
     throw error;
@@ -52,8 +68,11 @@ async function readNotes(filenames: string[]) {
 
 async function writeAtomicFile(path: string, content: string) {
   let mode: number | undefined;
+  let times: { atime: Date; mtime: Date } | undefined;
   try {
-    mode = (await stat(path)).mode & 0o777;
+    const existing = await stat(path);
+    mode = existing.mode & 0o777;
+    times = { atime: existing.atime, mtime: existing.mtime };
   } catch (error) {
     if (!isMissingFile(error)) throw error;
   }
@@ -61,6 +80,8 @@ async function writeAtomicFile(path: string, content: string) {
   try {
     await writeFile(temporaryPath, content, { flag: "wx", mode });
     if (mode !== undefined) await chmod(temporaryPath, mode);
+    // Keep the original file time so rewriting a note never changes its position in the list.
+    if (times) await utimes(temporaryPath, times.atime, times.mtime);
     await rename(temporaryPath, path);
   } finally {
     await rm(temporaryPath, { force: true });
@@ -140,9 +161,10 @@ function noteField(content: string, name: string) {
 
 function compactNoteContent(content: string) {
   let target = noteField(content, "Target");
+  const typeLine = preservedTypes.has(noteField(content, "Type") ?? "") ? `**Type:** ${noteField(content, "Type")}\n` : "";
   const fixLabel = /^(?:-[ \t]*)?(?:\*\*)?Fix:(?:\*\*)?[ \t]*/m.exec(content);
   let fix = fixLabel ? content.slice(fixLabel.index + fixLabel[0].length).trim() : undefined;
-  if (target && fix) return `**Target:** ${target}\n**Fix:** ${fix}\n`;
+  if (target && fix) return `**Target:** ${target}\n${typeLine}**Fix:** ${fix}\n`;
   const legacyText = noteField(content, "Text") ?? noteField(content, "Visible text") ?? "";
   const attributesValue = noteField(content, "Attributes");
   let attributes: Record<string, unknown> = {};
@@ -171,7 +193,7 @@ function compactNoteContent(content: string) {
   if (legacyText && legacyText.toLowerCase() !== ariaLabel.toLowerCase() && !target.toLowerCase().includes(legacyText.toLowerCase())) {
     target = `${target} ${JSON.stringify(compactText(legacyText, 120))}`;
   }
-  return `**Target:** ${target}\n**Fix:** ${fix}\n`;
+  return `**Target:** ${target}\n${typeLine}**Fix:** ${fix}\n`;
 }
 
 function withPageMetadata(content: string, route: string, hasMultiplePages: boolean) {
@@ -209,9 +231,11 @@ export const GET: APIRoute = async ({ request }) => {
     const notes = await readNotes(filenames);
     const pageIndex = await readPageIndex(notes);
     const hasMultiplePages = new Set(Object.values(pageIndex).filter(Boolean)).size > 1;
+    const screenshots = new Set((await readdir(inboxDirectory).catch(() => [] as string[])).filter((filename) => filename.endsWith(".png")));
     const items = notes.map(({ name, content }) => ({
       name,
       content: withPageMetadata(content, pageIndex[name], hasMultiplePages),
+      ...(screenshots.has(screenshotName(name)) ? { screenshot: true } : {}),
     }));
 
     return Response.json({ items }, { headers: { "Cache-Control": "no-store" } });
@@ -269,7 +293,7 @@ export const POST: APIRoute = async ({ request }) => {
     return Response.json({ error: "The page URL is invalid." }, { status: 400 });
   }
 
-  const filename = `fix-${randomUUID().slice(0, 8)}.md`;
+  const filename = `fix-${Date.now()}-${randomUUID().slice(0, 8)}.md`;
   const visibleText = typeof element.text === "string" ? compactText(element.text, 120) : "";
   const attributes = element.attributes && typeof element.attributes === "object"
     ? element.attributes as Record<string, unknown>
@@ -281,7 +305,9 @@ export const POST: APIRoute = async ({ request }) => {
     && !target.toLowerCase().includes(visibleText.toLowerCase())
     ? `${target} ${JSON.stringify(visibleText)}`
     : target;
-  const markdown = `Page: ${pageRoute}\n**Target:** ${targetWithText}\n**Fix:** ${comment}\n`;
+  const noteType = typeof payload.tag === "string" ? payload.tag.charAt(0).toUpperCase() + payload.tag.slice(1).toLowerCase() : "";
+  const typeLine = noteTypes.has(noteType) ? `**Type:** ${noteType}\n` : "";
+  const markdown = `Page: ${pageRoute}\n**Target:** ${targetWithText}\n${typeLine}**Fix:** ${comment}\n`;
 
   return withInboxLock(async () => {
     await mkdir(inboxDirectory, { recursive: true });
@@ -295,11 +321,61 @@ export const POST: APIRoute = async ({ request }) => {
   }).catch(storageError);
 };
 
+export const PUT: APIRoute = async ({ request }) => {
+  const filename = new URL(request.url).searchParams.get("name") ?? "";
+  if (!/^[\w.-]+\.md$/.test(filename)) {
+    return Response.json({ error: "Invalid feedback filename." }, { status: 400 });
+  }
+
+  let fix = "";
+  let nextType: string | undefined;
+  try {
+    const text = await request.text();
+    if (Buffer.byteLength(text) > maxFeedbackBytes) {
+      return Response.json({ error: "Feedback is too large." }, { status: 413 });
+    }
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && "fix" in parsed && typeof parsed.fix === "string") fix = parsed.fix.trim();
+    else throw new Error("Missing fix.");
+    if ("type" in parsed && parsed.type !== undefined) {
+      if (typeof parsed.type !== "string" || (parsed.type !== "" && !noteTypes.has(parsed.type))) {
+        return Response.json({ error: "Unknown category." }, { status: 400 });
+      }
+      nextType = parsed.type;
+    }
+  } catch {
+    return Response.json({ error: "Expected a JSON object with a fix." }, { status: 400 });
+  }
+  if (!fix || fix.length > 5000) {
+    return Response.json({ error: "Add a fix (up to 5,000 characters)." }, { status: 400 });
+  }
+
+  return withInboxLock(async () => {
+    const notes = await readNotes(await listFilenames());
+    const note = notes.find((candidate) => candidate.name === filename);
+    if (!note) return Response.json({ error: "Feedback file not found." }, { status: 404 });
+
+    const pageIndex = await readPageIndex(notes);
+    const compacted = compactNoteContent(note.content);
+    const fixLabel = /^\*\*Fix:\*\*[ \t]*/m.exec(compacted);
+    if (!fixLabel) return Response.json({ error: "This report has no fix section to edit." }, { status: 422 });
+
+    let head = compacted.slice(0, fixLabel.index);
+    if (nextType !== undefined) head = `${head.replace(/^\*\*Type:\*\*[^\n]*\n/m, "")}${nextType ? `**Type:** ${nextType}\n` : ""}`;
+    note.content = `${head}${fixLabel[0]}${fix}\n`;
+    await writeAtomicFile(resolve(inboxDirectory, filename), note.content);
+    await syncPageMetadata(notes, pageIndex);
+    return Response.json({ name: filename });
+  }).catch(storageError);
+};
+
 export const DELETE: APIRoute = async ({ request }) => withInboxLock(async () => {
   const searchParams = new URL(request.url).searchParams;
   if (searchParams.get("all") === "1") {
     const filenames = await listFilenames();
     await Promise.all(filenames.map((filename) => unlink(resolve(inboxDirectory, filename))));
+    const pictures = (await readdir(inboxDirectory).catch(() => [] as string[])).filter((filename) => /^fix-[\w.-]+\.png$/.test(filename));
+    await Promise.all(pictures.map((filename) => rm(resolve(inboxDirectory, filename), { force: true })));
     await rm(pageIndexPath, { force: true });
     return Response.json({ deleted: filenames.length });
   }
@@ -315,6 +391,7 @@ export const DELETE: APIRoute = async ({ request }) => withInboxLock(async () =>
     if (isMissingFile(error)) return Response.json({ error: "Feedback file not found." }, { status: 404 });
     throw error;
   }
+  await rm(resolve(inboxDirectory, screenshotName(filename)), { force: true });
 
   const notes = await readNotes(await listFilenames());
   await syncPageMetadata(notes, await readPageIndex(notes));

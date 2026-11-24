@@ -8,7 +8,7 @@ Double-click `../Pinpoint.command` from the kit root. It installs locked depende
 
 The launcher checks `/api/feedback?health=1` before reusing an inbox and before opening a newly started one. The response identifies Pinbox and includes a SHA-256 identifier of the resolved feedback folder, not its raw path. This is a project-matching check, not authentication. `FEEDBACK_PROJECT_ROOT` is included in that identity; relative values resolve from `feedback-capture/`. A different project, unrelated HTTP service, or older Pinbox without the health response on port 4321 causes the launcher to stop with instructions rather than open the wrong inbox. Stop that service yourself and relaunch the desired kit. The launcher always starts on port 4321 to match the extension, even if `PORT` is set in its environment.
 
-The current release is `artifacts/Pinpoint_v1.1.3.zip`. It does not yet have a Mozilla-signed XPI, so submit the ZIP as an unlisted add-on before installing the updated extension persistently. The older signed packages are historical releases; renaming their files does not change their internal branding.
+The current release is `artifacts/Pinpoint_v1.1.16.zip`. It does not yet have a Mozilla-signed XPI, so submit the ZIP as an unlisted add-on before installing the updated extension persistently. The older signed packages are historical releases; renaming their files does not change their internal branding.
 
 When the signed XPI is missing or its version is outdated, the launcher opens the Mozilla Add-ons developer page and reveals the current package ZIP. Submit it as an unlisted add-on, download the signed XPI into `feedback-capture/artifacts/`, then run `Pinpoint.command` again. The launcher reads the downloaded XPI's manifest and names it `Pinpoint_v<version>.xpi` without changing its bytes or signature. It opens Firefox's Add-ons Manager and reveals the XPI for the current release; drag the XPI into Firefox or install it using the gear menu. This persistent installation survives Firefox restarts. Each changed extension release needs a manifest version increment, new Mozilla signing, and installation; this does not require Mac admin rights. The bundled old signed XPI retains its actual version and is not the current Pinpoint release.
 
@@ -28,7 +28,7 @@ npm --prefix feedback-capture start
 npm --prefix feedback-capture run package:firefox
 ```
 
-This creates `feedback-capture/artifacts/Pinpoint_v<version>.zip`, with `<version>` read directly from `extension/manifest.json` (currently `Pinpoint_v1.1.3.zip`). The launcher uses the same filename automatically. Each manifest version gets its own ZIP; rebuilding that version updates only its matching ZIP.
+This creates `feedback-capture/artifacts/Pinpoint_v<version>.zip`, with `<version>` read directly from `extension/manifest.json` (currently `Pinpoint_v1.1.16.zip`). The launcher uses the same filename automatically. Each manifest version gets its own ZIP; rebuilding that version updates only its matching ZIP.
 
 Returned signed packages use `Pinpoint_v<version>.xpi`, with the version read from the XPI itself. Packaging and the launcher name downloaded XPIs automatically; to name them without building or starting the inbox, run `npm --prefix feedback-capture run name:firefox`. Conflicting signed packages with the same version are reported instead of overwritten.
 
@@ -42,7 +42,9 @@ Returned signed packages use `Pinpoint_v<version>.xpi`, with the version read fr
 
 7. Review saved bugs in Pinbox at <http://127.0.0.1:4321/>. Returning focus to Pinbox refreshes the list. The Markdown files are in `Pinbox/` at the project root; multiline descriptions and blank lines are retained.
 
-8. When ready, choose **Fix Everything** and paste `/Pinpoint` into the AI Agent chat. The `/pinpoint` skill treats it as the handoff trigger, asks about ambiguities, runs focused checks, and deletes only notes whose fixes pass. The extension cannot start or submit work to an existing Copilot conversation by itself.
+   Optional settings (the extension's **More settings…** page) add a **Type** line (`Layout`, `Text`, `Media`, `Interaction` or `Performance`; the skill explains where each points the agent) to notes, save a screenshot of the selected element beside its note as `fix-<timestamp>-<id>.png` (via `PUT /api/screenshot?name=<note>.md`, PNG only, up to 4 MB), open the Inbox after saving, and change the popup tooltip delay. Screenshots are on by default, saved at a fixed scale with a fixed-width outline, and shown at half their pixel size in the Inbox so every outline looks equally thick. Removing a fix, or clearing the Inbox, deletes its screenshot too.
+
+8. When ready, choose **Send to Agent** in the Inbox and paste `/Pinpoint` into the AI Agent chat. The `/pinpoint` skill treats it as the handoff trigger, asks about ambiguities, runs focused checks, and deletes only notes whose fixes pass. The extension cannot start or submit work to an existing Copilot conversation by itself.
 
 Install dependencies once per project with `npm --prefix feedback-capture ci`. The inbox is local to your machine at `127.0.0.1:4321`. Use `npm --prefix feedback-capture run dev` for development with live reload.
 
