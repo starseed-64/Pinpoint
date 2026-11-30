@@ -862,6 +862,19 @@ test("when VS Code cannot be opened the saved batch is copied for pasting, and a
   assert.deepEqual(await codeCalls(), [], "a request from another site never reaches VS Code");
 });
 
+test("fixes can be saved from local file pages, and older file routes in the index are repaired", async () => {
+  const url = "file:///Users/test/My%20Site/index.html";
+  await writeFile(join(projectRoot, "TouchUp", ".touchup-pages.json"), JSON.stringify({ "legacy.md": "null/Users/test/My%20Site/index.html" }));
+  await writeFile(join(projectRoot, "TouchUp", "legacy.md"), "**Target:** #a\n**Fix:** old\n");
+  for (const comment of ["First local fix", "Second local fix"]) {
+    const response = await fetch(`${baseUrl}/api/feedback`, { method: "POST", body: JSON.stringify({ page: { url }, element: { selector: "#hero" }, comment }) });
+    assert.equal(response.status, 201, await response.clone().text());
+  }
+  const listed = await fetch(`${baseUrl}/api/feedback`);
+  assert.equal(listed.status, 200);
+  assert.equal((await listed.json()).items.length, 3);
+});
+
 test("save failures retain the description and allow a retry that saves one complete report", async (t) => {
   const page = await capturePage(t);
   let attempts = 0;

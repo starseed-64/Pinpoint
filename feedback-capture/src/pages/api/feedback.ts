@@ -126,9 +126,10 @@ async function createNote(markdown: string, filenames: string[]) {
 }
 
 function normalizePageRoute(rawUrl: string) {
-  const url = new URL(rawUrl);
+  // Routes saved by earlier versions for file:// pages look like "null/Users/…" because file URLs have an opaque origin.
+  const url = new URL(rawUrl.startsWith("null/") ? `file:///${rawUrl.slice(5)}` : rawUrl);
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
-  return `${url.origin}${pathname}`;
+  return url.origin === "null" ? `${url.protocol}//${pathname}` : `${url.origin}${pathname}`;
 }
 
 function getPageRouteFromNote(content: string) {
@@ -160,8 +161,12 @@ async function readPageIndex(notes: Note[]) {
   for (const note of notes) {
     const storedRoute = storedIndex[note.name];
     if (typeof storedRoute === "string" && storedRoute) {
-      pageIndex[note.name] = normalizePageRoute(storedRoute);
-      continue;
+      try {
+        pageIndex[note.name] = normalizePageRoute(storedRoute);
+        continue;
+      } catch {
+        // A damaged index entry must not make every other fix unreadable; fall back to the note itself.
+      }
     }
     pageIndex[note.name] = getPageRouteFromNote(note.content) ?? "";
   }
