@@ -2,18 +2,19 @@
 
 ## Live design studio
 
-Open `/design` to compare the **two main themes: Vector / Pink and Relay / Green**.
-Both follow the approved compact reference: logo or manifest masthead and gear,
-a large Queue count beside connection/page context, and two actions underneath.
-Rounded shells and controls have brief, playful hover, focus, press, and count
-animations; reduced-motion preferences disable the motion.
+Open `/design` to compare the **three final themes: Vector / Pink, Relay / Green
+and Tally / Count first**. Vector and Relay follow the compact reference: masthead
+and gear, a large Queue count beside connection/page context, and two actions
+underneath. Tally centers a very large count above **Add new Element** and
+**Send Queue To Agent**, with five Send button styles (solid, outline, soft,
+inverse, panel) so handoff never looks like capture.
+Controls use one gentle zoom on hover, focus and press; reduced-motion
+preferences disable it. Select Element uses the supplied select icon.
 
-Each finalist offers dark and bright palettes. The eleven earlier retained
-directions are tucked into an archive rather than deleted. Across both main
-themes and the archive there are 25 layouts and 39 palettes.
+Each theme offers dark and bright palettes. The earlier studies have been removed.
 New users start with Vector. Old Vector/Relay layouts migrate to the compact
-layout without changing their palette index; recognized retired themes also
-recover to Vector. Saved Classic settings remain readable for compatibility.
+layout without changing their palette index; retired themes recover to Vector.
+Saved Classic settings remain readable for compatibility.
 Choose **Settings → Design studio → Interface / Layout / Color theme** in the
 popup or full settings page.
 
@@ -99,7 +100,7 @@ Double-click `../TouchUp.command` from the kit root. It installs locked dependen
 
 The launcher checks `/api/feedback?health=1` before reusing a Queue and before opening a newly started one. The response identifies `app: "Pinpoint"`, `extensionId: "touchup-ui-feedback@local"`, its manifest version, and a SHA-256 identifier of the resolved feedback folder, not its raw path. This is a project/version-matching check, not authentication. `FEEDBACK_PROJECT_ROOT` is included in that identity; relative values resolve from `feedback-capture/`. A different add-on, project, service, or outdated build on port 4321 causes the launcher to stop with instructions rather than open the wrong Queue. The launcher always starts on port 4321 to match the extension, even if `PORT` is set in its environment.
 
-The current package is `artifacts/Pinpoint_v0.1.12.zip`. It adds one-click agent handoff (VS Code opens with the request and skill ready) to the theme-adaptive screenshots, batch history and two compact themes. Earlier archives are unchanged. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit this version through the existing TouchUp Mozilla entry for persistent installation. The retained add-on ID is `touchup-ui-feedback@local`, not the original Pinpoint/PointFix ID.
+The current package is `artifacts/Pinpoint_v0.1.13.zip`. It adds the Tally theme with five Send button styles, the new select icon and a gentle zoom motion language, and keeps only the Vector, Relay and Tally themes. Earlier archives are unchanged. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit this version through the existing TouchUp Mozilla entry for persistent installation. The retained add-on ID is `touchup-ui-feedback@local`, not the original Pinpoint/PointFix ID.
 
 When the signed XPI is missing or outdated, the launcher opens the Mozilla Add-ons developer page and reveals the current ZIP. Submit it as an unlisted update, download the signed XPI into `feedback-capture/artifacts/`, then run `TouchUp.command` again. The launcher names new packages `Pinpoint_v<version>.xpi` without changing their bytes or signatures; historical TouchUp manifests keep their old prefix. It reveals the current XPI for installation through Firefox's Add-ons Manager. Each changed extension release needs an increasing manifest version, new signing, and installation; this does not require Mac admin rights.
 

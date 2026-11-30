@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pinpoint",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Pin it. Queue it. Fix it. Visual feedback for your coding agent, stored locally.",
   "permissions": ["activeTab", "scripting", "storage", "clipboardWrite"],
   "icons": {
@@ -38,7 +38,7 @@
     "open_in_tab": true
   },
   "web_accessible_resources": [{
-    "resources": ["pinbox-logo-dark.png", "pinbox-logo-light.png", "designs.mjs", "designs-two.mjs", "designs-pin.mjs"],
+    "resources": ["pinbox-logo-dark.png", "pinbox-logo-light.png", "designs.mjs"],
     "matches": ["<all_urls>"]
   }],
   "browser_specific_settings": {

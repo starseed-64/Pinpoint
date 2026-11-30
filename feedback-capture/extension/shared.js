@@ -24,6 +24,7 @@ async function applyAppearance(appearance) {
   appliedDesignTokens = Object.keys(tokens);
   for (const [key, value] of Object.entries(tokens)) root.style.setProperty(key, value);
   root.dataset.design = appearance.design;
+  root.dataset.layout = String(appearance.layout);
   const world = designLibrary.getWorld(appearance);
   const scheme = world ? world.themes[appearance.palette].scheme : root.dataset.theme === "light" ? "light" : "dark";
   root.style.colorScheme = scheme;

@@ -280,12 +280,10 @@ test("the design studio builds every layout and palette with working actions and
         const pinCalls=await page.evaluate(()=>window.calls.executeScript);
         await page.locator('[data-action="pin"]').first().click();
         await page.waitForFunction(before=>window.calls.executeScript===before+1,pinCalls);
-        if (world.id === "duet") await page.locator('[data-action="queue"]').click();
         await page.locator("#send-to-agent").click();
         await page.locator("#message").filter({hasText:"Opened your coding agent in VS Code with 1 fix"}).waitFor();
         assert.equal(await page.evaluate(()=>window.copiedBrief),"","nothing is copied when the agent opens by itself");
         assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/touchup\/SKILL\.md Use the attached TouchUp skill to process my saved Pinpoint batch [a-f0-9-]{36}\./);
-        if (world.id === "duet") await page.locator('[data-action="return"]').click();
       }
     }
   }
@@ -303,16 +301,17 @@ test("the design studio builds every layout and palette with working actions and
     assert.equal(await page.locator('[data-action="queue"]').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true,`${world.name}/${layout} retains an unclipped counter`);
     await page.setViewportSize({width:world.layouts[layout].w,height:600});
     await page.locator("#connection-indicator").hover();
-    assert.equal(await page.locator("#connection-help").evaluate(tip=>{
+    const help=await page.locator("#connection-help").evaluate(tip=>{
       const bounds=document.querySelector(".p").getBoundingClientRect();
       const box=tip.getBoundingClientRect();
-      return box.width>0&&box.left>=bounds.left-1&&box.right<=bounds.right+1&&box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1;
-    }),true,`${world.name}/${layout} keeps connection help inside its actual popup width`);
+      return {inside:box.width>0&&box.left>=bounds.left-1&&box.right<=bounds.right+1&&box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1,tip:[box.left,box.top,box.right,box.bottom],bounds:[bounds.left,bounds.top,bounds.right,bounds.bottom]};
+    });
+    assert.equal(help.inside,true,`${world.name}/${layout} keeps connection help inside its actual popup width: ${JSON.stringify(help)}`);
     await page.mouse.move(0,599);
   }
 });
 
-test("the pink and green finalists match the reference grid, retain rounded controls, and handle real workflow states", async (t) => {
+test("Vector and Relay match the reference grid, retain rounded controls, and handle real workflow states", async (t) => {
   await fetch(`${baseUrl}/api/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:{url:"https://example.test"},element:{selector:"#hero"},comment:"A real handoff fixture."})});
   const page=await popupPage(t,true,"popup.html",{appearance:curatedDefault});
   await page.emulateMedia({reducedMotion:"reduce"});
@@ -323,7 +322,7 @@ test("the pink and green finalists match the reference grid, retain rounded cont
     designContext.pageTitle="Your active project";
   });
   let referenceGeometry;
-  for (const world of mainWorlds) for (let palette=0;palette<world.themes.length;palette++) {
+  for (const world of mainWorlds.filter(world=>world.id!=="tally")) for (let palette=0;palette<world.themes.length;palette++) {
     await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:world.id,layout:0,palette});
     for (count of [0,1,5,9999999]) {
       await page.evaluate(()=>refreshCount());
@@ -393,31 +392,62 @@ test("the pink and green finalists match the reference grid, retain rounded cont
   assert(helpBounds.y>=0&&helpBounds.y+helpBounds.height<=234,"offline recovery advice fits inside the compact popup");
 });
 
-test("finalist micro animations respond to pointer and keyboard gestures without animating reduced-motion users", async (t) => {
+test("finalist motion is one slight zoom on hover, focus and press, and is removed for reduced-motion users", async (t) => {
   const page=await popupPage(t,true,"popup.html",{appearance:curatedDefault});
   await page.route("**/api/feedback?count=1",route=>route.fulfill({json:{count:5}}));
+  const scaleOf=selector=>page.locator(selector).evaluate(element=>{
+    const transform=getComputedStyle(element).transform;
+    return transform==="none"?1:Number(transform.match(/matrix\(([^,]+)/)[1]);
+  });
   for (const reducedMotion of ["no-preference","reduce"]) {
     await page.emulateMedia({reducedMotion});
     for (const appearance of mainAppearances) {
       await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},appearance);
       for (const selector of [".reference-pin",".reference-send",".reference-count",".reference-header .icon-btn"]) {
         const button=page.locator(selector);
-        await button.focus();
+        assert.equal(await scaleOf(selector),1,`${appearance.design}/${selector} rests at full size`);
         await button.hover();
-        const result=await page.locator(".reference-popup").evaluate(root=>({
-          count:root.getAnimations({subtree:true}).length,
+        if (reducedMotion==="no-preference") {
+          await page.waitForFunction(([selector])=>getComputedStyle(document.querySelector(selector)).transform!=="none",[selector]);
+          await page.waitForTimeout(220);
+          const zoom=await scaleOf(selector);
+          assert(zoom>1&&zoom<=1.06,`${appearance.design}/${selector} zooms only slightly (${zoom})`);
+        } else {
+          await page.waitForTimeout(220);
+          assert.equal(await scaleOf(selector),1,`${appearance.design}/${selector} respects reduced motion`);
+        }
+        const motion=await page.locator(".reference-popup").evaluate(root=>({
           infinite:root.getAnimations({subtree:true}).some(animation=>animation.effect.getTiming().iterations===Infinity),
-          transitions:[...root.querySelectorAll("button")].some(button=>getComputedStyle(button).transitionDuration.split(",").some(duration=>parseFloat(duration)>0)),
+          animations:root.getAnimations({subtree:true}).filter(animation=>animation.constructor.name==="CSSAnimation").length,
         }));
-        assert.equal(result.infinite,false);
-        if (reducedMotion==="reduce") {
-          assert.equal(result.count,0,`${appearance.design}/${selector} respects reduced motion`);
-          assert.equal(result.transitions,false);
-        } else assert(result.count>0,`${appearance.design}/${selector} acknowledges the gesture`);
+        assert.equal(motion.infinite,false);
+        if (reducedMotion==="reduce") assert.equal(motion.animations,0);
         await page.mouse.move(0,599);
-        await button.blur();
       }
     }
+  }
+});
+
+test("Tally offers five Send Queue To Agent styles that stay visibly different from Select Element, in every palette", async (t) => {
+  const page=await popupPage(t,true,"popup.html",{appearance:{design:"tally",layout:0,palette:0}});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.route("**/api/feedback?count=1",route=>route.fulfill({json:{count:5}}));
+  const look=selector=>page.locator(selector).evaluate(button=>{
+    const style=getComputedStyle(button);
+    return {background:style.backgroundColor,shadow:style.boxShadow,color:style.color};
+  });
+  const tally=designWorlds.find(world=>world.id==="tally");
+  for (let palette=0;palette<tally.themes.length;palette++) for (let layout=0;layout<tally.layouts.length;layout++) {
+    await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:"tally",layout,palette});
+    assert.equal(await page.locator(".tally-count strong").textContent(),"05");
+    assert.equal((await page.locator(".tally-shortcut").textContent()).trim(),"Shortcut: ⌥ + ⇧ + P");
+    assert.match(await page.locator(".tally-pin .target").evaluate(icon=>getComputedStyle(icon).maskImage),/select-icon\.png/,"capture uses the supplied select icon");
+    assert.equal(await page.locator(".tally-pin").textContent().then(text=>text.trim()),"Add new Element");
+    const [pin,send]=[await look(".tally-pin"),await look(".tally-send")];
+    if (layout===0) assert.deepEqual(send,pin,"the solid pair matches the delivered design");
+    else assert(send.background!==pin.background||send.shadow!==pin.shadow,`${tally.themes[palette].name}/${tally.layouts[layout].name}: Send looks different from capture`);
+    const box=await page.locator(".reference-popup").evaluate(root=>({overflow:root.scrollWidth>root.clientWidth||root.scrollHeight>root.clientHeight,width:root.getBoundingClientRect().width,radius:parseFloat(getComputedStyle(root).borderRadius)}));
+    assert.deepEqual(box,{overflow:false,width:320,radius:24});
   }
 });
 
@@ -434,10 +464,9 @@ test("the live design playground picks real elements and saves separate fixes in
   await page.goto(`${baseUrl}/design`);
   const popup=page.frameLocator("#popup");
   const settings=page.frameLocator("#settings");
-  assert.equal(await page.locator("#curated-worlds button").count(),2);
-  assert.equal(await page.locator("#design-archive").evaluate(details=>details.open),false);
+  assert.equal(await page.locator("#curated-worlds button").count(),3);
+  assert.equal(await page.locator("#design-archive").count(),0,"retired themes are gone");
   for(const [index,world]of designWorlds.entries()){
-    if (!mainWorlds.some(main=>main.id===world.id)) await page.locator("#design-archive").evaluate(details=>details.open=true);
     await page.locator(`.world-picker [data-design="${world.id}"]`).click();
     await popup.locator(`.p[data-world="${world.id}"]`).waitFor();
     await settings.locator('input[name="design-palette"][value="2"]').check();
@@ -462,45 +491,8 @@ test("the live design playground picks real elements and saves separate fixes in
   assert.equal(invalid.status,400);
 });
 
-test("pin-inspired micro interactions respond to gestures and respect reduced motion", async (t) => {
-  const page = await popupPage(t);
-  for (const reducedMotion of ["no-preference","reduce"]) {
-    await page.emulateMedia({reducedMotion});
-    for (const world of designWorlds.filter(world => Number(world.number)>20)) for (let layout = 0; layout < world.layouts.length; layout++) {
-      await page.evaluate(async appearance => {await saveAppearance(appearance); await refreshCount();},{design:world.id,layout,palette:0});
-      const capture = page.locator('[data-action="pin"]');
-      await capture.focus();
-      await capture.hover();
-      const box = await capture.boundingBox();
-      await page.mouse.move(box.x + box.width / 2,box.y + box.height / 2);
-      await page.mouse.down();
-      try {
-        const motion = await page.locator(".p").evaluate(root => {
-          const animations = root.getAnimations({subtree:true});
-          return {
-            active:animations.length,
-            infinite:animations.some(animation => animation.effect.getTiming().iterations === Infinity),
-            transitions:[...root.querySelectorAll(".pin-capture,.pin-count,.pin-send")].some(element => getComputedStyle(element).transitionDuration.split(",").some(duration => parseFloat(duration)>0)),
-          };
-        });
-        if (reducedMotion === "reduce") {
-          assert.equal(motion.active,0,`${world.name}/${layout}: no reduced-motion animations`);
-          assert.equal(motion.transitions,false,`${world.name}/${layout}: no reduced-motion transitions`);
-        } else {
-          assert(motion.active>0,`${world.name}/${layout}: a pin gesture receives visual feedback`);
-          assert.equal(motion.infinite,false,`${world.name}/${layout}: no endless decorative motion`);
-        }
-      } finally {
-        // Release outside the button so checking a press never starts the picker.
-        await page.mouse.move(0,599);
-        await page.mouse.up();
-      }
-    }
-  }
-});
-
-test("two main themes lead the earlier studies; retired choices migrate persistently and new users start with Vector", async (t) => {
-  const expected = [...mainWorlds,...designWorlds.filter(world=>!mainWorlds.includes(world))].map(world => world.id);
+test("only the three final themes remain; retired choices migrate persistently and new users start with Vector", async (t) => {
+  const expected = ["vector","relay","tally"];
   const page = await popupPage(t,true,"popup.html",{appearance:{design:"tack",layout:1,palette:2}});
   await page.locator('.p[data-world="vector"]').waitFor();
   assert.deepEqual(await page.locator("#design-choice option").evaluateAll(options=>options.map(option=>option.value)),expected);
@@ -562,25 +554,6 @@ test("twenty logo concepts preview in all modes with valid downloadable vector w
   }
   assert.equal((await fetch(`${baseUrl}/logos/not-a-logo.svg`)).status,404);
   assert.equal((await fetch(`${baseUrl}/logos/needle-p.svg?mode=bad`)).status,400);
-});
-
-test("Quiet commands filter, explain empty results, navigate by keyboard, and activate real actions", async (t) => {
-  const page=await popupPage(t,true,"popup.html",{appearance:{design:"quiet",layout:0,palette:0}});
-  const search=page.getByRole("searchbox",{name:"Find an action"});
-  await search.fill("not an action");
-  await page.getByText("No matching actions. Try Pin, Queue, or Send.").waitFor();
-  await search.press("Escape");
-  assert.equal(await search.inputValue(),"");
-  assert.equal(await page.locator(".command-row:visible").count(),3);
-  await search.press("ArrowDown");
-  assert.equal(await page.locator('[data-action="pin"]').evaluate(button=>button===document.activeElement),true);
-  await page.keyboard.press("ArrowDown");
-  assert.equal(await page.locator('[data-action="queue"]').evaluate(button=>button===document.activeElement),true);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(()=>window.openedTabs.length===1);
-  await search.fill("Open Queue");
-  await search.press("Enter");
-  await page.waitForFunction(()=>window.openedTabs.length===2);
 });
 
 test("selection suppresses page gestures and native navigation; cancelling restores normal clicks", async (t) => {
@@ -1082,7 +1055,7 @@ test("the compact Pinpoint popup counts fixes, sends the full batch, and preserv
   assert.equal(await page.locator("#main-view #connection-status").count(), 1);
   assert.equal(await page.locator("#connection-status").isVisible(), true, "connection status is integrated into the main popup");
   assert.equal(await page.locator(".brand-logo").evaluate((image) => image.getBoundingClientRect().width), 128);
-  assert.match(await page.locator(".select-icon").evaluate((icon) => getComputedStyle(icon).maskImage), /circle-icon\.png/);
+  assert.match(await page.locator(".select-icon").evaluate((icon) => getComputedStyle(icon).maskImage), /select-icon\.png/);
   assert.equal(await page.locator("#select-element").evaluate((button) => getComputedStyle(button).backgroundColor), await page.locator("#send-to-agent").evaluate((button) => getComputedStyle(button).backgroundColor), "Select Element has a filled, active action style");
   assert.equal(await page.locator("#view-queue .btn-icon").evaluate((icon) => icon.getBoundingClientRect().width), 21, "the Queue icon grows by exactly 1px");
   assert.equal(await page.locator("#open-settings svg").evaluate((icon) => icon.getBoundingClientRect().width), 22, "the gear is larger than its former 17px");

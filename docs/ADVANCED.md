@@ -99,7 +99,7 @@ working interface:
 - Dark-first, compact controls, thin borders, restrained shadows, and no gradients.
 - Supplied light/dark wordmarks and target/cursor extension icons.
 - A compact 296px popup with three vertically stacked actions and a 128px wordmark.
-- A filled **Select Element** action using the supplied circle icon.
+- A filled **Select Element** action using the supplied select icon.
 - A pink selection outline and 25%-opacity selected-element highlight, matching on-page feedback input, branded Queue,
   and settings page.
 - **Dark** (default), **Light**, and **Ember**, selected only in extension settings.

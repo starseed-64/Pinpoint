@@ -4,8 +4,8 @@
   try {
     const library = await designReady;
     replaceMarkup(container, `<fieldset class="appearance-setting"><legend>Design studio</legend>
-      <label for="design-choice">Interface</label><select id="design-choice"><optgroup label="The two main themes">${library.mainWorlds.map(world => `<option value="${world.id}">${world.name} · ${world.id === "vector" ? "Pink" : "Green"}</option>`).join("")}</optgroup><optgroup label="Earlier studies · archive">${library.designWorlds.filter(world => !library.mainWorlds.includes(world)).map(world => `<option value="${world.id}">${world.name}</option>`).join("")}</optgroup></select>
-      <label for="layout-choice">Layout</label><select id="layout-choice"></select>
+      <label for="design-choice">Interface</label><select id="design-choice">${library.mainWorlds.map(world => `<option value="${world.id}">${world.name} · ${({vector:"Pink",relay:"Green",tally:"Count first"})[world.id]}</option>`).join("")}</select>
+      <label for="layout-choice" id="layout-label">Layout</label><select id="layout-choice"></select>
       <fieldset class="palette-setting"><legend>Color theme</legend><div id="design-palettes"></div></fieldset>
       <p id="design-description"></p><p class="setting-status" data-appearance-status role="status" aria-live="polite"></p>
     </fieldset>`);
@@ -19,6 +19,7 @@
       design.value = currentAppearance.design;
       replaceMarkup(layout, world ? world.layouts.map((item,index) => `<option value="${index}">${String.fromCharCode(65+index)} · ${item.name}</option>`).join("") : '<option value="0">Original compact popup</option>');
       layout.value = String(currentAppearance.layout);
+      container.querySelector("#layout-label").textContent = world?.id === "tally" ? "Send button style" : "Layout";
       layout.disabled = !world || world.layouts.length === 1;
       replaceMarkup(palettes, world ? world.themes.map((theme,index) => `<label class="palette-option"><input name="design-palette" type="radio" value="${index}"${index === currentAppearance.palette ? " checked" : ""}><span><i aria-hidden="true" style="--swatch-bg:${theme.bg};--swatch-accent:${theme.accent}"></i>${theme.scheme === "light" ? "Light" : "Dark"} · ${theme.name}</span></label>`).join("") : '<p class="setting-status">Use the Classic theme controls below.</p>');
       description.textContent = world ? `${world.position} ${world.layouts[currentAppearance.layout].description}` : "The existing Pinpoint interface, unchanged.";

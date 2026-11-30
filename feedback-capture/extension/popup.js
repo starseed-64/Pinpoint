@@ -22,17 +22,12 @@ let recording = false;
 let queuedCount = 0;
 let countRequest = 0;
 const classicMarkup = mainView.innerHTML;
-const designContext = { count: 0, mode: "checking", guidance: "Checking your local Queue.", shortcut: "⌥⇧P", shortcutHint: "", host: "Active page", pageTitle: "", fixes: [], loadingRecords: false };
-let recordsRequest = 0;
-let recordsDesign = "";
+const designContext = { count: 0, mode: "checking", guidance: "Checking your local Queue.", shortcut: "⌥⇧P", shortcutHint: "", host: "Active page", pageTitle: "" };
 let lastReadyCount;
 
 function renderAppearancePopup() {
   if (!designLibrary) return;
   const action = mainView.contains(document.activeElement) ? document.activeElement?.closest("[data-action]")?.dataset.action : undefined;
-  const search = mainView.querySelector("[data-command-filter]");
-  const searchFocused = document.activeElement === search;
-  const query = search?.value || "";
   const text = message.textContent;
   replaceMarkup(mainView, currentAppearance.design === "classic" ? classicMarkup : designLibrary.renderDesign(currentAppearance, designContext));
   const newCount = mainView.querySelector(".reference-count strong");
@@ -65,103 +60,14 @@ function renderAppearancePopup() {
   sendButton.disabled = designContext.mode !== "ready" || !queuedCount;
   document.body.style.width = currentAppearance.design === "classic" ? "" : `${designLibrary.getWorld(currentAppearance).layouts[currentAppearance.layout].w}px`;
   bindMainActions();
-  showDuetFace(false);
-  const newSearch = mainView.querySelector("[data-command-filter]");
-  if (newSearch) { newSearch.value = query; filterCommands(query); }
-  if (searchFocused) newSearch?.focus();
-  else if (action) mainView.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
+  if (action) mainView.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
   const world = designLibrary.getWorld(currentAppearance);
   const light = world ? world.themes[currentAppearance.palette].scheme === "light" : document.documentElement.dataset.theme === "light";
   for (const logo of mainView.querySelectorAll(".brand-logo")) logo.src = light ? "pinbox-logo-light.png" : "pinbox-logo-dark.png";
 }
 
-function showDuetFace(focus = true) {
-  const front = mainView.querySelector(".duet-front");
-  const back = mainView.querySelector(".duet-back");
-  if (!front || !back) return;
-  const reviewing = mainView.dataset.review === "true";
-  front.hidden = reviewing;
-  back.hidden = !reviewing;
-  if (focus) mainView.querySelector(reviewing ? '[data-action="return"]' : '[data-action="queue"]')?.focus();
-}
-
-async function refreshRecords() {
-  const request = ++recordsRequest;
-  if (!designLibrary?.getWorld(currentAppearance)?.layouts[currentAppearance.layout]?.records) return;
-  designContext.loadingRecords = true;
-  designContext.recordsError = "";
-  renderAppearancePopup();
-  try {
-    await verifyInbox();
-    const response = await fetch(`${inboxUrl}/api/feedback`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
-    const result = await response.json();
-    if (!response.ok || !Array.isArray(result.items) || result.items.some(item => typeof item.content !== "string")) {
-      throw new Error("Could not read the Queue preview. Try opening the full Queue.");
-    }
-    if (request !== recordsRequest) return;
-    designContext.fixes = result.items.slice(0, 10).map(item => ({
-      text: /\*{0,2}Fix:\*{0,2}\s*([\s\S]*)/.exec(item.content)?.[1]?.trim() || item.name,
-      type: /\*{0,2}Type:\*{0,2}[ \t]*(.*)/.exec(item.content)?.[1]?.trim() || "Fix",
-    }));
-  } catch (error) {
-    if (request !== recordsRequest) return;
-    designContext.recordsError = error.message || "Could not read your Queue. Retry from the connection status.";
-  }
-  if (request !== recordsRequest) return;
-  designContext.loadingRecords = false;
-  renderAppearancePopup();
-}
-
-function filterCommands(query) {
-  let first;
-  for (const button of mainView.querySelectorAll(".command-row")) {
-    button.hidden = !`${button.textContent} ${button.getAttribute("aria-label")}`.toLowerCase().includes(query.toLowerCase().trim());
-    if (!first && !button.hidden && !button.disabled) first = button;
-    button.toggleAttribute("data-active", button === first);
-  }
-  const list = mainView.querySelector(".command-list");
-  if (list) {
-    let empty = mainView.querySelector(".command-empty");
-    if (!empty) {
-      empty = document.createElement("p");
-      empty.className = "command-empty";
-      empty.setAttribute("role", "status");
-      empty.textContent = "No matching actions. Try Pin, Queue, or Send.";
-      list.after(empty);
-    }
-    empty.hidden = [...list.querySelectorAll(".command-row")].some(button => !button.hidden);
-  }
-}
-mainView.addEventListener("input", event => {
-  if (event.target.matches("[data-command-filter]")) filterCommands(event.target.value);
-});
-mainView.addEventListener("focusin", event => {
-  const focused = event.target.closest(".command-row");
-  if (focused) for (const button of mainView.querySelectorAll(".command-row")) button.toggleAttribute("data-active", button === focused);
-});
-mainView.addEventListener("keydown", event => {
-  const search = mainView.querySelector("[data-command-filter]");
-  if (!search) return;
-  const rows = [...mainView.querySelectorAll(".command-row")].filter(button => !button.hidden && !button.disabled);
-  if (event.target === search && event.key === "Escape") {
-    event.preventDefault();
-    search.value = "";
-    filterCommands("");
-  } else if (event.target === search && event.key === "Enter") {
-    event.preventDefault();
-    rows[0]?.click();
-  } else if (["ArrowDown", "ArrowUp"].includes(event.key) && (event.target === search || rows.includes(event.target))) {
-    event.preventDefault();
-    const index = rows.indexOf(event.target);
-    const next = index === -1 ? event.key === "ArrowDown" ? 0 : rows.length - 1
-      : (index + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
-    rows[next]?.focus();
-  }
-});
 document.addEventListener("appearancechange", () => {
   renderAppearancePopup();
-  const key = `${currentAppearance.design}:${currentAppearance.layout}`;
-  if (recordsDesign !== key) { recordsDesign = key; refreshRecords(); }
 });
 
 function setConnection(state, guidance) {
@@ -233,7 +139,6 @@ async function refreshCount() {
     setConnection("connected", "Your local Queue is ready. Click this status to check again.");
     sendButton.disabled = queuedCount === 0;
     renderAppearancePopup();
-    refreshRecords();
   } catch (error) {
     if (request !== countRequest) return;
     showQueueFailure(error);
@@ -309,13 +214,7 @@ async function selectElement() {
   }
 }
 
-async function openQueue(full = false) {
-  if (!full && currentAppearance.design === "duet") {
-    mainView.dataset.review = "true";
-    showDuetFace();
-    refreshRecords();
-    return;
-  }
+async function openQueue() {
   message.textContent = "";
   if (!inboxAccess) {
     await refreshCount();
@@ -348,8 +247,7 @@ closeSettingsButton.addEventListener("click", () => showView(false));
 function bindMainActions() {
   const actions = {
     pin: selectElement, queue: () => openQueue(), send: sendQueue, settings: openPopupSettings,
-    connection: retryConnection, "full-queue": () => openQueue(true),
-    return: () => { mainView.dataset.review = "false"; showDuetFace(); },
+    connection: retryConnection,
   };
   for (const [element, action] of [[selectButton, "pin"], [viewQueueButton, "queue"], [sendButton, "send"], [settingsButton, "settings"], [connectionIndicator, "connection"]]) {
     element.dataset.action = action;
@@ -402,11 +300,6 @@ recordShortcutButton.addEventListener("click", () => {
 
 document.addEventListener("keydown", async (event) => {
   if (event.key === "Escape") connectionIndicator.parentElement.dataset.helpHidden = "";
-  if (!recording && !mainView.hidden && currentAppearance.design === "quiet" && currentAppearance.layout === 0
-    && !event.altKey && !event.ctrlKey && !event.metaKey && !event.target.matches("input,textarea,select,button")) {
-    if (event.key.toLowerCase() === "p") { event.preventDefault(); selectElement(); return; }
-    if (event.key.toLowerCase() === "q") { event.preventDefault(); openQueue(); return; }
-  }
   if (!recording) return;
   event.preventDefault();
   event.stopPropagation();

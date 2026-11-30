@@ -14,7 +14,7 @@ function contrast(a,b) {
 test("design palettes retain readable body, supporting, and action text", () => {
   for (const world of designWorlds) for (const t of world.themes) {
     const pairs = [[t.fg,t.bg],[t.muted,t.bg],[t.fg,t.panel],[t.muted,t.panel],[t.on,t.accent]];
-    if (Number(world.number) > 20) pairs.push([t.fg,t.soft],[t.muted,t.soft]);
+    pairs.push([t.fg,t.soft],[t.muted,t.soft]);
     for (const [fg,bg] of pairs) {
       assert(contrast(fg,bg)>=4.5,`${world.name} / ${t.name}: ${fg} on ${bg} is ${contrast(fg,bg).toFixed(2)}:1`);
     }
@@ -22,7 +22,7 @@ test("design palettes retain readable body, supporting, and action text", () => 
 });
 
 test("appearance validation rejects invalid persisted settings and out-of-range choices", () => {
-  for (const value of [null,{},[],{design:"missing",layout:0,palette:0},{design:"vector",layout:-1,palette:0},{design:"prism",layout:1,palette:0},{design:"duet",layout:0,palette:3},{design:"quiet",layout:0,palette:"1"},{design:"classic",layout:1,palette:0}]) {
+  for (const value of [null,{},[],{design:"missing",layout:0,palette:0},{design:"vector",layout:-1,palette:0},{design:"prism",layout:1,palette:0},{design:"tally",layout:5,palette:0},{design:"tally",layout:0,palette:3},{design:"quiet",layout:0,palette:"1"},{design:"classic",layout:1,palette:0}]) {
     assert.equal(isAppearance(value),false,JSON.stringify(value));
   }
 });
@@ -30,24 +30,23 @@ test("appearance validation rejects invalid persisted settings and out-of-range 
 test("live layouts escape external page context and saved feedback", () => {
   const payload='<img src=x onerror="alert(1)">';
   for (const world of designWorlds) for (let layout=0;layout<world.layouts.length;layout++) {
-    const html=renderDesign({design:world.id,layout,palette:0},{mode:"ready",count:1,guidance:payload,shortcut:"Alt+Shift+P",host:payload,pageTitle:payload,fixes:[{text:payload,type:payload}],loadingRecords:false});
+    const html=renderDesign({design:world.id,layout,palette:0},{mode:"ready",count:1,guidance:payload,shortcut:"Alt+Shift+P",host:payload,pageTitle:payload});
     assert(!html.includes(payload),`${world.name} ${layout} must not inject external markup`);
     assert(html.includes('data-action="pin"')&&html.includes('data-action="queue"')&&html.includes('data-action="send"'),`${world.name} ${layout} keeps the real workflow`);
   }
 });
 
-test("the curated collection contains exactly the thirteen requested themes in order with dark and bright palettes", () => {
-  assert.deepEqual(designWorlds.map(world => world.id),["meridian","specimen","thread","dot","vector","relay","flux","quiet","circuit","duet","dial","sentence","brutal"]);
+test("only the three final themes remain, each with a dark and a bright palette", () => {
+  assert.deepEqual(designWorlds.map(world => world.id),["vector","relay","tally"]);
+  assert.deepEqual(mainAppearances.map(appearance => appearance.design),["vector","relay","tally"]);
   for (const world of designWorlds) {
     assert.deepEqual([...new Set(world.themes.map(theme => theme.scheme))].sort(), ["dark", "light"], `${world.name} needs both a dark and a bright theme`);
   }
-  for (const world of designWorlds.filter(world => Number(world.number)>20)) {
-    assert(world.layouts.length >= 2, `${world.name} explores more than one layout`);
-  }
+  assert.deepEqual(designWorlds.find(world => world.id === "tally").layouts.map(layout => layout.name),["Solid pair","Outline send","Soft send","Inverse send","Panel send"]);
 });
 
 test("new pin layouts keep empty, checking, offline, and very large queues honest", () => {
-  for (const world of designWorlds.filter(world => Number(world.number)>20)) for (let layout = 0; layout < world.layouts.length; layout++) {
+  for (const world of designWorlds) for (let layout = 0; layout < world.layouts.length; layout++) {
     for (const [mode,count] of [["ready",0],["ready",1],["ready",9999999],["checking",0],["offline",3]]) {
       const html = renderDesign({design:world.id,layout,palette:0},{mode,count,guidance:"Retry connection.",shortcut:"⌥⇧P",host:"example.test",pageTitle:"Example"});
       assert.equal((html.match(/id="connection-indicator"/g)||[]).length,1,`${world.name}/${layout}: one connection indicator`);
@@ -60,19 +59,19 @@ test("new pin layouts keep empty, checking, offline, and very large queues hones
 });
 
 test("retired selections are recognized for migration, but corrupt and unknown settings are never accepted", () => {
-  for (const design of ["folio","pebble","prism","studio","ticket","island","redline","console","stack","transport","tide","tack","lapel","selvedge","aster","plunger","lodestone","ricochet","pennant","clasp","anchor","punch","crosshair","brooch","bulletin","pivot","holding"]) {
+  for (const design of ["folio","pebble","prism","studio","ticket","island","redline","console","stack","transport","tide","tack","lapel","selvedge","aster","plunger","lodestone","ricochet","pennant","clasp","anchor","punch","crosshair","brooch","bulletin","pivot","holding","meridian","specimen","thread","dot","flux","quiet","circuit","duet","dial","sentence","brutal"]) {
     const appearance = {design,layout:0,palette:0};
     assert.equal(isAppearance(appearance),false,`${design} is not selectable`);
     assert.equal(isRetiredAppearance(appearance),true,`${design} can migrate`);
   }
-  for (const value of [null,{},[],{design:"invented",layout:0,palette:0},{design:"tack",layout:4,palette:0},{design:"prism",layout:1,palette:0},{design:"pebble",layout:0,palette:4},{design:"tack",layout:0,palette:-1},{design:"meridian",layout:0,palette:0}]) {
+  for (const value of [null,{},[],{design:"invented",layout:0,palette:0},{design:"tack",layout:4,palette:0},{design:"prism",layout:1,palette:0},{design:"pebble",layout:0,palette:4},{design:"tack",layout:0,palette:-1},{design:"tally",layout:0,palette:0}]) {
     assert.equal(isRetiredAppearance(value),false,JSON.stringify(value));
   }
 });
 
-test("the two finalists use one compact composition and migrate previous layouts without losing color choices", () => {
-  assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay"]);
-  for (const world of mainWorlds) {
+test("Vector and Relay share one compact composition and migrate previous layouts without losing color choices", () => {
+  assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay","tally"]);
+  for (const world of mainWorlds.filter(world=>world.id !== "tally")) {
     assert.equal(world.layouts.length,1);
     for (const layout of [1,2]) for (let palette=0;palette<world.themes.length;palette++) {
       assert.deepEqual(getAppearanceMigration({design:world.id,layout,palette}),{design:world.id,layout:0,palette});
@@ -81,7 +80,9 @@ test("the two finalists use one compact composition and migrate previous layouts
       assert.equal(getAppearanceMigration(invalid),undefined);
     }
   }
-  for (const appearance of mainAppearances) {
+  assert.equal(getAppearanceMigration({design:"tally",layout:2,palette:1}),undefined,"Tally's button styles are real layouts, never migrated away");
+  assert.deepEqual(getAppearanceMigration({design:"duet",layout:0,palette:1}),mainAppearances[0],"a removed theme falls back to the default");
+  for (const appearance of mainAppearances.filter(appearance=>appearance.design !== "tally")) {
     const html=renderDesign(appearance,{mode:"ready",count:5,guidance:"",host:"open.spotify.com",pageTitle:"Spotify",shortcut:"⌥⇧P"});
     assert(html.includes('class="reference-header"'));
     assert(html.includes('class="reference-summary"'));
@@ -89,7 +90,18 @@ test("the two finalists use one compact composition and migrate previous layouts
     assert(html.includes('aria-label="Add Pin"'));
     assert(html.includes('>05</strong>'));
     assert(html.includes('aria-label="Queue (5 fixes)"'));
-    assert(!html.includes("data-records"));
+  }
+});
+
+test("Tally leads with the count and styles Send Queue To Agent differently from capture in each layout", () => {
+  const tally = designWorlds.find(world => world.id === "tally");
+  for (let layout = 0; layout < tally.layouts.length; layout++) {
+    const html = renderDesign({design:"tally",layout,palette:0},{mode:"ready",count:5,guidance:"",host:"example.test",pageTitle:"Example",shortcut:"⌥⇧P"});
+    assert(html.includes(`tally-${String.fromCharCode(97+layout)}`));
+    assert(html.includes('>05</strong>') && html.includes("in Queue"));
+    assert(html.includes('aria-label="Add new Element"') && html.includes('class="target"'), "capture uses the select icon, not a plus");
+    assert(html.includes("Shortcut: <span>⌥ + ⇧ + P</span>"));
+    assert(!html.includes('M12 5v14M5 12h14'), "no plus icon remains");
   }
 });
 
@@ -97,7 +109,7 @@ test("handoff and agent status use the same names in every layout", () => {
   const strip = html => html.replace(/<span class="key"[^>]*>.*?<\/span>/g, "").replace(/<i>.*?<\/i>/g, "").replace(/<[^>]+>/g, "").trim();
   for (const world of designWorlds) for (let layout = 0; layout < world.layouts.length; layout++) {
     for (const [mode, status] of [["ready", "Agent Connected"], ["offline", "Agent Offline"]]) {
-      const html = renderDesign({ design: world.id, layout, palette: 0 }, { mode, count: 2, guidance: "", shortcut: "⌥⇧P", host: "example.test", pageTitle: "", fixes: [], loadingRecords: false });
+      const html = renderDesign({ design: world.id, layout, palette: 0 }, { mode, count: 2, guidance: "", shortcut: "⌥⇧P", host: "example.test", pageTitle: "" });
       assert(html.includes(`>${status}</span>`), `${world.name}/${layout} says ${status}`);
       assert(!/Queue ready|Queue offline/.test(html), `${world.name}/${layout} no longer calls the agent a Queue`);
       for (const [, label, body] of html.matchAll(/<button[^>]*data-action="send"[^>]*aria-label="([^"]*)"[^>]*>(.*?)<\/button>/g)) {

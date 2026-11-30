@@ -72,7 +72,7 @@ Remove uses dedicated rose-red hover tokens in both modes, not the brand pink.
 full-width vertically stacked actions: **Select Element**, **Queue (N Fixes)**,
 and **Send Queue to Agent**, followed by the shortcut hint. Select Element uses
 a solid accent fill, not a muted outline, and the supplied
-[circle icon](../feedback-capture/extension/circle-icon.png) as a current-color mask.
+[select icon](../feedback-capture/extension/select-icon.png) as a current-color mask.
 The Queue icon is 21px; use singular **Fix** at 1.
 There is no recent-fix section, View all link, or footer sentence.
 The default shortcut is **Option + Shift + P** on macOS.
@@ -127,36 +127,40 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Two main themes and cohesive Queue (v0.1.12)
+## Three final themes and cohesive Queue (v0.1.13)
 
-**Vector / Pink** and **Relay / Green** are the two main directions. Both use the
-approved 380 x 234 reference composition: brand and square gear, then a large
-clickable Queue count beside connection/page context, then **Add Pin** and
-**Send Queue To Agent**. The shell has 24px corners; action corners are 11px in
-Vector and 8px in Relay. Vector uses light sans numerals and pink fills. Relay
-uses a small open-manifest masthead, monospace/slashed-zero numerals, uppercase
-labels, and dark controls on acid green. Both also have dark and bright palettes.
+**Vector / Pink**, **Relay / Green** and **Tally / Count first** are the three
+themes. All share a 24px rounded shell, a square gear, a large clickable Queue
+count, connection status, **Send Queue To Agent**, and dark and bright palettes.
 
-The count, plus, handoff arrow, and settings gear have brief gesture-driven
-micro animations; only a changed count gets the count-arrival motion. Nothing
-loops or delays an action. Reduced-motion mode disables these animations and
-transitions. Neither compact popup fetches recent fixes: the count opens the
-full Queue instead. Long page hosts truncate visually but retain their title.
+Vector and Relay use the compact 380 x 234 reference composition: count beside
+connection/page context, then **Add Pin** and **Send Queue To Agent**. Action
+corners are 11px in Vector and 8px in Relay. Relay uses a small open-manifest
+masthead, monospace numerals, uppercase labels, and dark controls on acid green.
 
-The eleven earlier retained directions remain in a collapsed archive in
-`/design` and an **Earlier studies** settings group. Across the two finalists and
-archive there are 25 layouts and 39 palettes. New users start with Vector.
-Previously saved Vector/Relay layout indices 1 and 2 migrate to the compact
-layout while preserving the palette index; their palettes now consistently
-express pink or green. Recognized retired designs migrate to Vector.
-These upgrades never touch fixes. Corrupt or unknown settings still report
-errors. Classic is not offered in the picker; its renderer and neutral Queue
-tokens remain for explicitly saved legacy settings and compatibility.
+Tally is a 320 x 416 centered column: wordmark and gear, an 88px light count
+with "in Queue" and the connection status beneath it, **Add new Element**,
+**Send Queue To Agent**, and a shortcut line. Its five layouts are five Send
+button styles, chosen under **Settings → Send button style**, so capture and
+handoff never look like the same button: *Solid pair* (as delivered), *Outline
+send*, *Soft send*, *Inverse send* and *Panel send*. The Queue's own send button
+follows the chosen style. Palettes: Ink / Hot Pink, Paper / Pink, Graphite / Lime.
 
-The pin-inspired systems retain gesture-driven micro animations for hover,
-keyboard focus, and press. They respect `prefers-reduced-motion`; none loop,
-flash, or delay actions. Decorative points represent real Queue counts with
-explicit visual caps, not invented data or completion progress.
+Select Element and Add Pin use the supplied
+[select icon](../feedback-capture/extension/select-icon.png) as a current-color
+mask; there is no plus icon.
+
+Motion is one simple language: a slight zoom (about 3% on hover and keyboard
+focus, 5% on the count, a small press-in on click, and a quick zoom-in when the
+count changes). Nothing loops or delays an action. Reduced-motion mode disables
+all of it. No compact popup fetches recent fixes; the count opens the full Queue.
+
+Retired themes (the eleven earlier studies and every older exploration) are gone.
+A saved selection of a retired theme migrates to Vector, and previously saved
+Vector/Relay layout indices 1 and 2 migrate to the compact layout while keeping the
+palette index. These upgrades never touch fixes. Corrupt or unknown settings
+still report errors. New users start with Vector. Classic is not offered in the
+picker; its renderer and neutral Queue tokens remain for explicitly saved legacy settings.
 
 Every popup layout uses the same product language: the status reads **Agent
 Connected** or **Agent Offline**, and the handoff reads **Send Queue To Agent**
@@ -165,13 +169,8 @@ drawn on an exact square, eight-fold symmetric grid; its button is always square
 
 The shared [design module](../feedback-capture/extension/designs.mjs) owns palette
 data, validated selections, color-token mapping, and live popup compositions;
-[Dial, Sentence, and Brutal](../feedback-capture/extension/designs-two.mjs) and
-[the four pin-inspired systems](../feedback-capture/extension/designs-pin.mjs)
-live beside it.
-[Design styles](../feedback-capture/extension/designs.css) and
-[its companion](../feedback-capture/extension/designs-two.css), and
-[pin-inspired styles](../feedback-capture/extension/designs-pin.css) intentionally explore
-different geometry and type systems; the core rules above continue to govern
+[its stylesheet](../feedback-capture/extension/designs.css) holds the three themes'
+geometry and type systems. The core rules above continue to govern
 Classic. Supplied wordmarks and icons are unchanged. Supporting, body, and
 colored-button text must each measure at least 4.5:1 contrast.
 Compact numeric badges show `99+` above 99; their accessible labels and tooltips

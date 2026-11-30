@@ -2,7 +2,7 @@
 import icon from "../../extension/pinpoint-icon-32.png?url";
 import { basename } from "node:path";
 import { projectDirectory } from "../lib/inbox.ts";
-import { designWorlds, mainWorlds } from "../../extension/designs.mjs";
+import { mainWorlds } from "../../extension/designs.mjs";
 const projectName = basename(projectDirectory);
 const layoutCount = mainWorlds.reduce((total, world) => total + world.layouts.length, 0);
 const paletteCount = mainWorlds.reduce((total, world) => total + world.themes.length, 0);
@@ -15,9 +15,9 @@ const paletteCount = mainWorlds.reduce((total, world) => total + world.themes.le
   </head>
   <body>
     <header class="studio-masthead"><a href="/design"><img src={icon} width="26" height="26" alt="" />PINPOINT <span>/ THE LIVE DESIGN STUDIO</span></a><nav aria-label="Studio"><a href="/logos">20 logo ideas ↗</a><a href="/" target="_blank" rel="noopener">Open playground Queue ↗</a></nav></header>
-    <section class="studio-intro"><p class="eyebrow">TWO FINALISTS. ONE CLEAR LAYOUT.</p><h1>Same point.<br /><em>Two personalities.</em></h1><p>Pink and precise. Green and unapologetic.<br />Your reference, rebuilt with rounded corners, real actions, and a little spring in its step.</p><div class="studio-numbers"><span><b>{mainWorlds.length}</b> main themes</span><span><b>{layoutCount}</b> compact interfaces</span><span><b>{paletteCount}</b> palettes</span></div></section>
+    <section class="studio-intro"><p class="eyebrow">THREE FINALISTS. ONE SMALL SHELL.</p><h1>Same point.<br /><em>Three personalities.</em></h1><p>Pink and precise. Green and unapologetic. Count-first and unmistakable.<br />Rounded corners, real actions, and a gentle zoom for every touch.</p><div class="studio-numbers"><span><b>{mainWorlds.length}</b> main themes</span><span><b>{layoutCount}</b> layouts &amp; button styles</span><span><b>{paletteCount}</b> palettes</span></div></section>
     <main class="studio-grid">
-      <nav class="world-picker" aria-label="Design directions"><p class="eyebrow">THE TWO MAIN THEMES</p><div id="curated-worlds"></div><details id="design-archive"><summary>Earlier studies ({designWorlds.length-mainWorlds.length})</summary><div id="archived-worlds"></div></details></nav>
+      <nav class="world-picker" aria-label="Design directions"><p class="eyebrow">THE THREE MAIN THEMES</p><div id="curated-worlds"></div></nav>
       <section class="working-area" aria-label="Live interface preview">
         <div class="preview-heading"><div><p class="eyebrow" id="world-edition">VECTOR / PINK</p><h2 id="world-name">Vector</h2></div><span class="live-badge">LIVE UI</span></div>
         <div class="browser-stage">
@@ -37,21 +37,20 @@ const paletteCount = mainWorlds.reduce((total, world) => total + world.themes.le
   </body>
 </html>
 <script>
-  import { designWorlds, mainWorlds, mainAppearances, curatedDefault, defaultAppearance, getWorld, isAppearance } from "../../extension/designs.mjs";
+  import { mainWorlds, mainAppearances, curatedDefault, defaultAppearance, getWorld, isAppearance } from "../../extension/designs.mjs";
   const popup = document.querySelector<HTMLIFrameElement>("#popup")!;
   const canvas = document.querySelector<HTMLIFrameElement>("#canvas")!;
   const settings = document.querySelector<HTMLIFrameElement>("#settings")!;
   const stage = document.querySelector<HTMLElement>(".stage-content")!;
   const status = document.querySelector<HTMLElement>("#playground-status")!;
   const curatedWorlds = document.querySelector("#curated-worlds")!;
-  const archivedWorlds = document.querySelector("#archived-worlds")!;
-  for (const [index,world] of [...mainWorlds,...designWorlds.filter(world=>!mainWorlds.includes(world))].entries()) {
+  for (const [index,world] of mainWorlds.entries()) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.design = world.id;
     button.innerHTML = `<span>${String(index+1).padStart(2,"0")}</span><strong>${world.name}</strong><i aria-hidden="true">↗</i>`;
     button.addEventListener("click",()=>popup.contentWindow?.postMessage({type:"pinpoint-set-design",appearance:mainAppearances.find(appearance=>appearance.design===world.id)||{design:world.id,layout:0,palette:0}},location.origin));
-    (mainWorlds.includes(world) ? curatedWorlds : archivedWorlds).append(button);
+    curatedWorlds.append(button);
   }
   function showDesign(appearance: typeof defaultAppearance) {
     const world = getWorld(appearance);

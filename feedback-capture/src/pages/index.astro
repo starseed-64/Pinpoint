@@ -320,6 +320,7 @@ const theme = await readTheme();
     for (const [name,value] of Object.entries(tokens)) document.documentElement.style.setProperty(name,value);
     const world = getWorld(appearance);
     document.documentElement.dataset.design=appearance.design;
+    document.documentElement.dataset.layout=String(appearance.layout);
     document.documentElement.style.setProperty("--pinpoint-control-radius",appearance.design==="relay"?"8px":"11px");
     const light = world ? world.themes[appearance.palette].scheme === "light" : document.documentElement.dataset.theme === "light";
     document.documentElement.style.colorScheme = light ? "light" : "dark";
@@ -579,6 +580,10 @@ const theme = await readTheme();
   :root[data-design="relay"][data-theme] { --font-sans:ui-monospace,"SFMono-Regular",Menlo,Monaco,Consolas,monospace; --font-mono:var(--font-sans); }
   html[data-design="relay"] .pinpoint-action { text-transform:uppercase; font-weight:700; letter-spacing:-.025em; font-size:11px; }
   html[data-design="relay"] .masthead { box-shadow:inset 0 0 0 3px var(--page-color); }
+  html[data-design="tally"][data-layout="1"] .pinpoint-send { color:var(--pink-text); background:transparent; box-shadow:inset 0 0 0 1.5px var(--accent-fill); }
+  html[data-design="tally"][data-layout="2"] .pinpoint-send { color:var(--pink-text); background:color-mix(in srgb,var(--accent-fill),transparent 84%); }
+  html[data-design="tally"][data-layout="3"] .pinpoint-send { color:var(--page-color); background:var(--text); }
+  html[data-design="tally"][data-layout="4"] .pinpoint-send { color:var(--text); background:var(--glass-fill); box-shadow:inset 0 0 0 1px var(--glass-border); }
   @media(max-width:620px) {
     .masthead { margin:20px 0 0; padding:20px; }
     .header-actions { width:100%; }
@@ -592,7 +597,7 @@ const theme = await readTheme();
     .confirm-actions .button { flex:1; min-width:0; }
   }
   @media(prefers-reduced-motion:no-preference) {
-    .history-batch>summary:hover .history-heading { transform:translateX(2px); }
-    .history-heading { transition:transform 150ms ease; }
+    .history-batch>summary:hover .history-heading { transform:scale(1.03); }
+    .history-heading { transform-origin:left center; transition:transform 160ms ease; }
   }
 </style>
