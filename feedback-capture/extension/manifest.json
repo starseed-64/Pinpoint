@@ -1,42 +1,46 @@
 {
   "manifest_version": 3,
-  "name": "TouchUp",
-  "version": "0.1.0",
-  "description": "Spot it. Queue it. Fix it. Visual feedback for your coding agent, stored locally.",
+  "name": "Pinpoint",
+  "version": "0.1.12",
+  "description": "Pin it. Queue it. Fix it. Visual feedback for your coding agent, stored locally.",
   "permissions": ["activeTab", "scripting", "storage", "clipboardWrite"],
   "icons": {
-    "16": "touchup-icon-16.png",
-    "32": "touchup-icon-32.png",
-    "48": "touchup-icon-48.png",
-    "96": "touchup-icon-96.png",
-    "128": "touchup-icon-128.png"
+    "16": "pinpoint-icon-16.png",
+    "32": "pinpoint-icon-32.png",
+    "48": "pinpoint-icon-48.png",
+    "96": "pinpoint-icon-96.png",
+    "128": "pinpoint-icon-128.png"
   },
   "optional_permissions": [
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["inbox.js", "background.js"]
   },
   "action": {
-    "default_title": "TouchUp: Select an element",
-    "default_icon": "touchup-icon-96.png",
+    "default_title": "Pinpoint: Select Element",
+    "default_icon": "pinpoint-icon-96.png",
     "default_popup": "popup.html"
   },
   "commands": {
     "start-element-selection": {
       "suggested_key": {
-        "default": "Alt+Shift+T",
-        "mac": "Alt+Shift+T",
-        "windows": "Alt+Shift+T"
+        "default": "Alt+Shift+P",
+        "mac": "Alt+Shift+P",
+        "windows": "Alt+Shift+P"
       },
-      "description": "Select an element with TouchUp"
+      "description": "Select an element with Pinpoint"
     }
   },
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
   },
+  "web_accessible_resources": [{
+    "resources": ["pinbox-logo-dark.png", "pinbox-logo-light.png", "designs.mjs", "designs-two.mjs", "designs-pin.mjs"],
+    "matches": ["<all_urls>"]
+  }],
   "browser_specific_settings": {
     "gecko": {
       "id": "touchup-ui-feedback@local",

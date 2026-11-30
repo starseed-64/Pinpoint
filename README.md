@@ -1,23 +1,48 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="feedback-capture/extension/touchup-logo-light.svg">
-    <img src="feedback-capture/extension/touchup-logo-dark.svg" alt="TouchUp" width="280">
+    <source media="(prefers-color-scheme: light)" srcset="feedback-capture/extension/pinbox-logo-light.png">
+    <img src="feedback-capture/extension/pinbox-logo-dark.png" alt="Pinpoint" width="280">
   </picture>
 </p>
 
-<h3 align="center">Spot it. Queue it. Fix it.</h3>
-<p align="center">Visual feedback for your coding agent. A little cheeky. Extremely useful. Effortlessly visual.</p>
+<h3 align="center">Pin it. Queue it. Fix it.</h3>
 
-TouchUp lets you point at elements on your website, describe the changes, and collect
-them in a local queue. Send the batch to your coding agent with the `/TouchUp` command.
-The agent makes the edits; the extension supplies the context.
+**Pinpoint lets you click things on your website, say what should change, and hand the whole list to your AI coding agent with one button.**
 
-This is an independent project: [starseed-64/TouchUp](https://github.com/starseed-64/TouchUp).
-The Firefox extension is not yet Mozilla-signed.
+1. **Pin** – click any element on your page and type what you want changed.
+2. **Queue** – repeat as often as you like. Every fix waits in a list.
+3. **Fix** – press **Send Queue To Agent**. VS Code opens an agent chat that already knows what to do. Nothing to copy, nothing to paste.
 
-## Get started
+<p>
+  <img src="docs/images/popup-dark.png" alt="The Pinpoint popup" width="296">
+  <img src="docs/images/inbox.png" alt="The Pinpoint Queue" width="520">
+</p>
 
-Requires Firefox 140+, Node.js 22.23.4+, and npm 9.6.5+.
+## What you need
+
+| | Why | Get it |
+|---|---|---|
+| **Firefox** | Pinpoint is a Firefox add-on | [firefox.com](https://www.mozilla.org/firefox/) |
+| **VS Code + GitHub Copilot** | The agent that makes the edits | [code.visualstudio.com](https://code.visualstudio.com/) |
+| **Node.js** (v22.23.4 or newer) | Runs Pinpoint's small local Queue | [nodejs.org](https://nodejs.org/) (download the LTS installer) |
+
+## Set up in 3 steps (macOS)
+
+1. **Download.** Click **Code → Download ZIP** at the top of this page and unzip it. To edit your own website, follow [Use it on your own project](#use-it-on-your-own-project) first.
+2. **Double-click `TouchUp.command`.** It installs everything it needs and opens Firefox for you. The first run takes a few minutes. If macOS says the file is from an unidentified developer, right-click it, choose **Open**, then **Open** again. Leave the Terminal window open; it is the Queue.
+3. **Add the extension to Firefox.** The launcher opens Firefox's add-on page and highlights `manifest.json` in Finder:
+   1. Click **Load Temporary Add-on…**
+   2. Pick the highlighted `manifest.json`
+   3. Click the puzzle-piece icon in Firefox and pin **Pinpoint** to the toolbar
+
+That's it. There is **no skill to install** and **no command to type**: Pinpoint sets up its agent instructions in your project by itself.
+
+> **Good to know:** Firefox removes temporary add-ons when it quits. Next time, run `TouchUp.command` again and repeat step 3 (about 10 seconds). For an add-on that stays installed, see [Make it permanent](docs/ADVANCED.md#load-the-firefox-extension-locally).
+
+<details>
+<summary><b>Windows or Linux</b></summary>
+
+Open a terminal in the unzipped folder and run:
 
 ```sh
 npm --prefix feedback-capture ci
@@ -25,115 +50,53 @@ npm --prefix feedback-capture run build
 npm --prefix feedback-capture start
 ```
 
-Open <http://127.0.0.1:4321/> for your Inbox. Keep the server running.
-On macOS, `TouchUp.command` also installs dependencies, packages the extension,
-builds the Inbox, and guides you through persistent installation.
+Keep that window open, then load `feedback-capture/extension/manifest.json` in Firefox via `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**.
 
-### Load the Firefox extension locally
+</details>
 
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Choose **Load Temporary Add-on**, then select
-   `feedback-capture/extension/manifest.json`.
-3. Pin **TouchUp** in the toolbar.
-4. Open your website, choose **Select an element**, and grant local Inbox access
-   when asked. After granting access, select again to start capture.
-5. Click an element, describe the change, and choose **Save to Inbox**.
-6. Repeat. The popup previews the three newest notes; **View all** opens the full Inbox.
+## Using Pinpoint
 
-The default selection shortcut is **Option + Shift + T** on macOS and
-**Alt + Shift + T** on Windows/Linux, separate from the source extension's shortcut.
+1. Open your website in Firefox and click the **Pinpoint** toolbar button (or press **Option + Shift + P** on Mac, **Alt + Shift + P** elsewhere).
+2. Click **Select Element**, click something on the page, and describe the change. Press **Save to Queue**. A pink highlight shows what you are working on.
+3. Repeat for as many things as you like. **Queue (N Fixes)** shows everything you've saved, with screenshots.
+4. Press **Send Queue To Agent**. VS Code opens your project and starts an agent chat with your fixes loaded.
+5. The agent walks you through each fix and lets you choose which to apply. When it is done, finished fixes leave the Queue.
 
-A temporary add-on disappears when Firefox restarts. For persistent installation,
-build `TouchUp_v0.1.0.zip` with `npm --prefix feedback-capture run package:firefox`,
-submit it as an unlisted add-on through [Mozilla Add-ons](https://addons.mozilla.org/developers/),
-and install the returned signed XPI. This project has its own add-on identity;
-signed packages from another product cannot be renamed and reused.
+The green **Agent is Connected** badge in the popup means the Queue is running. If it says **Agent is Offline**, hover over it for the fix (usually: run `TouchUp.command` again).
 
-### Connect your coding agent
+### Changed your mind? History has your back
 
-Copy `feedback-capture/skills/touchup/SKILL.md` to `.github/skills/touchup/SKILL.md`
-inside the **website project** whose code should be edited. Run the Inbox for that
-project as described below, so its notes live beside the code.
+Scroll to **History Fixes** at the bottom of the Queue (or press **History** next to the send button). Every sent batch is kept. Roll back a whole batch or a single fix and your agent will undo just that change and leave the rest alone.
 
-**Send to agent** in the popup or **Send to Agent** in the Inbox copies `/TouchUp`.
-Paste it into your agent chat. The skill presents each requested fix for selection,
-implements the chosen fixes, verifies them, and removes only completed notes.
-Copying the command does not submit work to a chat or edit code automatically.
+## Use it on your own project
 
-The popup requests clipboard-write permission only to copy this handoff command.
-It never reads your clipboard.
+Pinpoint saves your notes and screenshots in a `TouchUp/` folder **next to the Pinpoint files**, and the agent edits the project that folder lives in. So:
 
-## Use TouchUp with another website project
+1. Copy the `feedback-capture` folder and `TouchUp.command` into the **root of your website project** (skip `node_modules`, `dist` and `.astro` if present).
+2. Double-click `TouchUp.command` there.
+3. Optional: add `/TouchUp/` to that project's `.gitignore` to keep notes out of Git.
 
-Copy `feedback-capture/` and `TouchUp.command` into that project's root, excluding
-`node_modules/`, `dist/`, `.astro/`, and `artifacts/`. Install the skill as above.
-Launch `TouchUp.command` there, or use the three npm commands from that root.
+Only one Queue can run at a time (port 4321). If the launcher says the port is busy, close the other Pinpoint Terminal window first.
 
-Notes and optional screenshots are stored in `TouchUp/` **inside the website
-project**. Add `/TouchUp/` to that project's `.gitignore` if feedback should remain local.
-`FEEDBACK_PROJECT_ROOT` can point the server at a different website project.
+## Troubleshooting
 
-Only one Inbox can use port 4321 at a time. The launcher checks the product and
-project identity and refuses to reuse a different service; it never stops it for you.
+| Problem | Fix |
+|---|---|
+| Popup says **Agent is Offline** | Run `TouchUp.command` and keep its Terminal window open. |
+| Send opened nothing, but says the request was **copied** | VS Code's `code` command isn't installed. In VS Code open the Command Palette (⌘⇧P) and run **Shell Command: Install 'code' command in PATH**, then try again. Until then, paste into a Copilot chat in Agent mode. |
+| The Copilot chat opened but did not start | Check you are signed in to GitHub Copilot in VS Code, and that Agent mode is available. Then press Send again. |
+| The extension vanished after restarting Firefox | Temporary add-ons are removed on quit. Load `manifest.json` again (step 3). |
+| macOS blocks `TouchUp.command` | Right-click → **Open** → **Open**. |
+| "Port 4321 is responding…" | Another Queue is already running. Close its Terminal window (**Ctrl + C**) and start again. |
 
-## The TouchUp design system
+## Privacy
 
-The [styleguide](docs/STYLEGUIDE.md) carries the **Final Pixel** identity into the
-working interface, not just the logo:
+Everything stays on your computer. The extension talks only to the Queue on `127.0.0.1`, and sending to the agent just opens VS Code with a short request. Your agent then reads the local notes under its own permissions. Other websites cannot trigger the handoff.
 
-- Charcoal `#111510`, acid lime `#C4F76C`, chalk `#EFF2E7`, and muted sage `#A7AFA0`.
-- Dark-first, compact controls, thin borders, restrained shadows, and no gradients.
-- The standalone selected-pixel mark at 16, 32, 48, 96, and 128 pixels.
-- A 348px popup with real queued-feedback cards and a lime **Send to agent** button.
-- A precise selection outline, matching on-page feedback input, branded Inbox,
-  and settings page.
-- Optional **Light**, **Sage**, and **Ember** themes; **Dark** is the default.
+## More
 
-<p>
-  <img src="docs/images/popup-dark.png" alt="TouchUp popup with numbered feedback cards and a Send to agent button" width="348">
-  <img src="docs/images/popup-light.png" alt="TouchUp popup in the accessible light theme" width="348">
-</p>
+- [Advanced setup, permanent install and developer commands](docs/ADVANCED.md)
+- [Runtime and API notes](feedback-capture/README.md)
+- [Design system](docs/STYLEGUIDE.md)
 
-![The TouchUp Inbox](docs/images/inbox.png)
-
-The full-page Inbox retains editing, categories, screenshots, removal, and the
-explicit clear-confirmation dialog. Feedback is entered beside the selected page
-element rather than duplicated inside the popup.
-
-## For developers
-
-```sh
-npm --prefix feedback-capture run dev          # Live reload on localhost
-npm --prefix feedback-capture test             # API, capture, launcher, packaging
-npm --prefix feedback-capture run check        # Astro / TypeScript
-npm --prefix feedback-capture run test:browser # Build + isolated Firefox UI tests
-npm --prefix feedback-capture run lint:firefox
-npm --prefix feedback-capture run package:firefox
-```
-
-Install Playwright Firefox if the browser runner reports that it is missing:
-
-```sh
-cd feedback-capture
-npx playwright install firefox
-npm run icons:generate
-```
-
-The SVG masters are checked in beside the extension source. `icons:generate`
-rebuilds the five PNG sizes without changing the product or extension version.
-The 16px master is optically simplified.
-
-See the [runtime documentation](feedback-capture/README.md) for storage, API,
-testing, signing, and launcher details.
-
-## Privacy and project independence
-
-The extension sends notes only to the loopback Inbox at `127.0.0.1:4321`.
-It does not send website content to a remote service. **Send to agent** copies only
-the command; your chosen coding agent reads the local notes under its own permissions.
-
-This project was derived from [Pinpoint](https://github.com/starseed-64/Pinpoint),
-source revision `d30d99d61ba2ce054ee64c2087a1d9bcbdbfc06d`. The original project
-and its feedback remain untouched. Its feedback data, Git history, and signed
-releases were not copied. TouchUp has its own GitHub repository and a distinct
-Firefox add-on ID. The name and concept mark are not trademark-cleared.
+Pinpoint was derived from [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint) and lives in this repository (`starseed-64/TouchUp`) for compatibility with existing installs. The name and artwork have not been independently trademark-cleared.

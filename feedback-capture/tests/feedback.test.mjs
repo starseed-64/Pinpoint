@@ -7,7 +7,9 @@ import { chmod, mkdtemp, open, readFile, readdir, rm, stat, unlink, writeFile } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const projectRoot = await mkdtemp(join(tmpdir(), "touchup-api-test-"));
+const fixtureDirectory = await mkdtemp(join(tmpdir(), "touchup-api-test-"));
+const projectRoot = join(fixtureDirectory, "My Project-Caf\u00e9");
+await fs.mkdir(projectRoot);
 process.env.FEEDBACK_PROJECT_ROOT = projectRoot;
 const { GET, POST, PUT, DELETE } = await import("../src/pages/api/feedback.ts");
 const { POST: openFolder } = await import("../src/pages/api/open-folder.ts");
@@ -15,10 +17,12 @@ const { GET: getTheme, PUT: putTheme } = await import("../src/pages/api/theme.ts
 const { GET: getScreenshot, PUT: putScreenshot } = await import("../src/pages/api/screenshot.ts");
 const inbox = join(projectRoot, "TouchUp");
 const indexPath = join(inbox, ".touchup-pages.json");
-after(() => rm(projectRoot, { recursive: true, force: true }));
+const sequencePath = join(inbox, ".pinpoint-sequences.json");
+after(() => rm(fixtureDirectory, { recursive: true, force: true }));
 beforeEach(async () => {
   const response = await DELETE({ request: new Request("http://127.0.0.1/api/feedback?all=1", { method: "DELETE" }) });
   assert.equal(response.status, 200);
+  await rm(sequencePath, { force: true });
 });
 
 async function save(url, comment = "Fix this button", element = { tag: "button", selector: "#save" }) {
@@ -106,7 +110,8 @@ test("health identifies the feedback root without creating the inbox", async () 
   const response = await GET({ request: new Request("http://127.0.0.1/api/feedback?health=1") });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
-  assert.deepEqual(await response.json(), { app: "TouchUp", projectId: createHash("sha256").update(inbox).digest("hex") });
+  const manifest = JSON.parse(await readFile(new URL("../extension/manifest.json", import.meta.url), "utf8"));
+  assert.deepEqual(await response.json(), { app: "Pinpoint", extensionId: manifest.browser_specific_settings.gecko.id, version: manifest.version, projectId: createHash("sha256").update(inbox).digest("hex") });
   await assert.rejects(stat(inbox), { code: "ENOENT" });
 });
 
@@ -224,6 +229,82 @@ test("concurrent saves retain every route and normalize page identity", async ()
   assert(!(await readdir(inbox)).some((name) => name.endsWith(".tmp")));
 });
 
+test("filenames use the project and local date, allocate concurrent numbers, and never reuse deleted numbers", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 10, 24, 12).getTime() });
+  const prefix = "Fix-My-Project-Caf\u00e9-24-11-2026-";
+  assert.equal(await save("https://example.com/a"), `${prefix}001.md`);
+  const names = await Promise.all(Array.from({ length: 8 }, () => save("https://example.com/a")));
+  assert.deepEqual(names.sort(), Array.from({ length: 8 }, (_, index) => `${prefix}${String(index + 2).padStart(3, "0")}.md`));
+  assert.equal(new Set(names).size, 8);
+  await DELETE({ request: new Request("http://127.0.0.1/api/feedback?all=1", { method: "DELETE" }) });
+  assert.equal(await save("https://example.com/a"), `${prefix}010.md`);
+  t.mock.timers.setTime(new Date(2026, 10, 25, 12).getTime());
+  assert.equal(await save("https://example.com/a"), "Fix-My-Project-Caf\u00e9-25-11-2026-001.md");
+});
+
+test("existing sequences beyond 999 and legacy notes retain their names, order, and screenshot associations", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 10, 24, 12).getTime() });
+  await fs.mkdir(inbox, { recursive: true });
+  const legacy = "fix-1690000000000-abcd1234.md";
+  const existing = "Fix-My-Project-Caf\u00e9-24-11-2026-999.md";
+  const content = "**Target:** #old\n**Fix:** Keep this fix\n";
+  await writeFile(join(inbox, legacy), content);
+  await writeFile(join(inbox, legacy.replace(/\.md$/, ".png")), pngBytes);
+  await writeFile(join(inbox, existing), content);
+  const next = await save("https://example.com/a");
+  assert.equal(next, "Fix-My-Project-Caf\u00e9-24-11-2026-1000.md");
+  for (const name of [existing, next]) await fs.utimes(join(inbox, name), new Date(), new Date());
+  const items = await listItems();
+  assert.deepEqual(items.map((item) => item.name), [next, existing, legacy]);
+  assert.equal(items.find((item) => item.name === legacy).screenshot, true);
+  assert.equal(await readFile(join(inbox, existing), "utf8"), content);
+  assert.equal(await readFile(join(inbox, legacy), "utf8"), content);
+  const shot = await getScreenshot({ request: new Request(`http://127.0.0.1/api/screenshot?name=${legacy}`) });
+  assert.equal(shot.status, 200);
+});
+
+test("an exclusive-write collision advances the sequence without overwriting the competing note", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 10, 24, 12).getTime() });
+  const colliding = join(inbox, "Fix-My-Project-Caf\u00e9-24-11-2026-001.md");
+  const content = "**Target:** #other\n**Fix:** Another writer's fix\n";
+  const originalWriteFile = fs.writeFile;
+  let inserted = false;
+  try {
+    t.mock.method(fs, "writeFile", async (destination, data, options) => {
+      if (destination === colliding && !inserted) {
+        inserted = true;
+        await originalWriteFile(destination, content, { flag: "wx" });
+      }
+      return originalWriteFile(destination, data, options);
+    });
+    syncBuiltinESMExports();
+    assert.equal(await save("https://example.com/a"), "Fix-My-Project-Caf\u00e9-24-11-2026-002.md");
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.equal(inserted, true);
+  assert.equal(await readFile(colliding, "utf8"), content);
+});
+
+test("a corrupt sequence index fails explicitly without creating a duplicate and recovers after repair", async (t) => {
+  const first = await save("https://example.com/a");
+  const originalIndex = await readFile(sequencePath, "utf8");
+  const errors = [];
+  t.mock.method(console, "error", (...args) => errors.push(args));
+  await writeFile(sequencePath, "{broken");
+  const response = await POST({ request: new Request("http://127.0.0.1/api/feedback", {
+    method: "POST",
+    body: JSON.stringify({ page: { url: "https://example.com/a" }, element: { selector: "#save" }, comment: "Keep it safe" }),
+  }) });
+  assert.equal(response.status, 500);
+  assert.match((await response.json()).error, /Could not access/);
+  assert.equal(errors.length, 1);
+  assert.deepEqual((await listItems()).map((item) => item.name), [first]);
+  await writeFile(sequencePath, originalIndex);
+  assert.match(await save("https://example.com/a"), /-002\.md$/);
+});
+
 test("count and listing do not rewrite notes or metadata; externally deleted notes disappear", async () => {
   const first = await save("https://example.com/a");
   const second = await save("https://example.com/b");
@@ -314,6 +395,9 @@ test("the chosen theme is stored for the Inbox page and unknown themes are rejec
   for (const body of [JSON.stringify({ theme: "neon" }), "not json", JSON.stringify({})]) assert.equal((await put(body)).status, 400);
   assert.deepEqual(await (await getTheme({})).json(), { theme: "vice" });
   assert.equal((await put(JSON.stringify({ theme: "glass" }))).status, 200);
+  assert.deepEqual(await (await getTheme({})).json(), { theme: "dark" }, "legacy Cyberpunk requests migrate to Pinpoint Dark");
+  await writeFile(join(inbox, ".touchup-theme.json"), JSON.stringify({ theme: "glass" }));
+  assert.deepEqual(await (await getTheme({})).json(), { theme: "dark" }, "saved Cyberpunk preferences remain readable");
 });
 
 const pngBytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("not a real picture")]);

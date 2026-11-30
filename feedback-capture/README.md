@@ -1,20 +1,111 @@
-# TouchUp Runtime
+# Pinpoint
 
-The standalone kit setup and reuse instructions are in the [TouchUp README](../README.md). This folder contains the local TouchUp application and Firefox extension.
+## Live design studio
+
+Open `/design` to compare the **two main themes: Vector / Pink and Relay / Green**.
+Both follow the approved compact reference: logo or manifest masthead and gear,
+a large Queue count beside connection/page context, and two actions underneath.
+Rounded shells and controls have brief, playful hover, focus, press, and count
+animations; reduced-motion preferences disable the motion.
+
+Each finalist offers dark and bright palettes. The eleven earlier retained
+directions are tucked into an archive rather than deleted. Across both main
+themes and the archive there are 25 layouts and 39 palettes.
+New users start with Vector. Old Vector/Relay layouts migrate to the compact
+layout without changing their palette index; recognized retired themes also
+recover to Vector. Saved Classic settings remain readable for compatibility.
+Choose **Settings → Design studio → Interface / Layout / Color theme** in the
+popup or full settings page.
+
+Open **`/logos`** for twenty original pin-inspired Pinpoint logo concepts.
+Compare dark, bright, and monochrome previews, inspect actual-size icons, and
+download self-contained vector wordmarks and marks as SVGs. This is a separate
+identity exploration; the current product logo is not replaced.
+
+To experiment without adding fixes to your project's Queue, build once and run
+the studio with a separate feedback root:
+
+```sh
+npm run build
+PORT=4322 FEEDBACK_PROJECT_ROOT=/absolute/path/to/playground-project npm start
+```
+
+Visit `http://127.0.0.1:4322/design`. The live picker works on the included test
+page and saves real Markdown fixes to that address's Queue. Browser-wide picking,
+tab screenshots, and browser shortcuts require the Firefox add-on. Queue and
+capture colors follow the selected palette. “Send Queue To Agent” saves an
+immutable local snapshot and opens VS Code's agent chat with the request filled
+in (see *One-click handoff* below); if VS Code cannot be opened it copies the
+same request instead.
+
+## One-click handoff
+
+**Send Queue To Agent** (popup, Queue page and History rollback) posts to
+`/api/handoff`. The Queue server then:
+
+1. saves the batch (or records the rollback request),
+2. installs or refreshes `.github/skills/touchup/SKILL.md` in the website project
+   (`src/lib/agent.ts`; a custom copy is saved once as `SKILL.previous.md`),
+3. runs `code <project>` and `code chat --reuse-window --mode agent --add-file <skill> "<request>"`.
+
+If any step cannot run, the UI copies the same request (`/TouchUp batch <id>`
+plus read-and-follow instructions) and says so. Set `PINPOINT_CODE_COMMAND` to
+use a different `code` binary and `PINPOINT_CODE_DELAY_MS` to change the 1500 ms
+wait between opening the folder and starting the chat. Tests always point these at a fake.
+
+The endpoint accepts requests only from loopback hosts and from extension or
+same-host origins, so other websites cannot trigger a launch.
+
+## Queue previews and History Fixes
+
+The Queue shares the finalists' rounded surfaces, type, colors, buttons, handoff
+icon, and reduced-motion-aware micro animations. Screenshot previews are at
+most **420 x 240 CSS pixels**, preserve their aspect ratio, and open the full
+original image when clicked. New captures store normalized selection bounds in
+a private ancillary PNG chunk; the Queue draws the outline using the current
+theme's highlight, without recoloring screenshot pixels. Existing PNGs without
+selection metadata are labeled legacy captures and keep their original baked
+outline. Recapture those to enable adaptive outlines.
+
+**History**, beside the submission button, jumps to **History Fixes** at the
+bottom. Submitted notes, page context, and screenshots survive removal or
+clearing of the live Queue in `TouchUp/.pinpoint-history/`. Repeated submission
+of an identical current batch reuses its history entry.
+
+Rollback is **agent-assisted**, not an automatic Git reset. Every copied handoff
+points the agent to the included [TouchUp workflow](./skills/touchup/SKILL.md)
+and states its batch/rollback scope. Install that skill in the target agent as
+well if explicit slash-command registration is required.
+The agent records before/after source snapshots per approved fix with
+`scripts/history.mjs begin` and `complete`. Only then does History label it
+**Applied** and enable batch or single-fix rollback. Clicking rollback opens the agent chat
+with a scoped rollback request (copied instead if VS Code is unavailable); the agent undoes only those
+recorded differences, preserving the rest of the batch and unrelated work.
+It marks the fix rolled back only after verification. Missing receipts or
+overlapping later edits must be explained, never guessed away.
+
+The receipt helper supports existing dirty worktrees and new/deleted source
+files. It refuses secret/environment files, Git internals, `TouchUp/` storage,
+symlink traversal, and source files above 4 MB. A filesystem write lock
+serializes the local server and agent helper. A crashed writer leaves a visible
+busy error rather than risking lost history; stop both writers before removing
+the reported `.write-lock`. History is local and is not deleted by Clear Queue.
+
+The standalone kit setup and reuse instructions are in the [project README](../README.md). This folder contains the local Pinpoint application and Firefox extension. The TouchUp launcher filename, feedback directory, agent skill, and add-on ID are intentionally retained for compatibility.
 
 ## Double-click Launcher (macOS)
 
-Double-click `../TouchUp.command` from the kit root. It installs locked dependencies if needed, creates or refreshes the TouchUp Firefox package, builds TouchUp when sources change, and starts its production server in Firefox. Node.js 22.23.4 or newer and npm 9.6.5 or newer are required. Keep the Terminal window it opens running while you use TouchUp; press **Ctrl+C** there to stop the server.
+Double-click `../TouchUp.command` from the kit root. It installs locked dependencies if needed, creates or refreshes the Pinpoint Firefox package, builds Pinpoint when sources change, and starts its production server in Firefox. Node.js 22.23.4 or newer and npm 9.6.5 or newer are required. Keep the Terminal window it opens running while you use Pinpoint; press **Ctrl+C** there to stop the server.
 
-The launcher checks `/api/feedback?health=1` before reusing an inbox and before opening a newly started one. The response identifies TouchUp and includes a SHA-256 identifier of the resolved feedback folder, not its raw path. This is a project-matching check, not authentication. `FEEDBACK_PROJECT_ROOT` is included in that identity; relative values resolve from `feedback-capture/`. A different project, unrelated HTTP service, or older TouchUp without the health response on port 4321 causes the launcher to stop with instructions rather than open the wrong inbox. Stop that service yourself and relaunch the desired kit. The launcher always starts on port 4321 to match the extension, even if `PORT` is set in its environment.
+The launcher checks `/api/feedback?health=1` before reusing a Queue and before opening a newly started one. The response identifies `app: "Pinpoint"`, `extensionId: "touchup-ui-feedback@local"`, its manifest version, and a SHA-256 identifier of the resolved feedback folder, not its raw path. This is a project/version-matching check, not authentication. `FEEDBACK_PROJECT_ROOT` is included in that identity; relative values resolve from `feedback-capture/`. A different add-on, project, service, or outdated build on port 4321 causes the launcher to stop with instructions rather than open the wrong Queue. The launcher always starts on port 4321 to match the extension, even if `PORT` is set in its environment.
 
-The initial TouchUp package is `artifacts/TouchUp_v0.1.0.zip`. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit the ZIP as an unlisted add-on for persistent installation. TouchUp has its own add-on identity, so signed packages from the source project cannot be reused.
+The current package is `artifacts/Pinpoint_v0.1.12.zip`. It adds one-click agent handoff (VS Code opens with the request and skill ready) to the theme-adaptive screenshots, batch history and two compact themes. Earlier archives are unchanged. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit this version through the existing TouchUp Mozilla entry for persistent installation. The retained add-on ID is `touchup-ui-feedback@local`, not the original Pinpoint/PointFix ID.
 
-When the signed XPI is missing or its version is outdated, the launcher opens the Mozilla Add-ons developer page and reveals the current package ZIP. Submit it as an unlisted add-on, download the signed XPI into `feedback-capture/artifacts/`, then run `TouchUp.command` again. The launcher reads the downloaded XPI's manifest and names it `TouchUp_v<version>.xpi` without changing its bytes or signature. It opens Firefox's Add-ons Manager and reveals the XPI for the current release; drag the XPI into Firefox or install it using the gear menu. This persistent installation survives Firefox restarts. Each changed extension release needs a manifest version increment, new Mozilla signing, and installation; this does not require Mac admin rights.
+When the signed XPI is missing or outdated, the launcher opens the Mozilla Add-ons developer page and reveals the current ZIP. Submit it as an unlisted update, download the signed XPI into `feedback-capture/artifacts/`, then run `TouchUp.command` again. The launcher names new packages `Pinpoint_v<version>.xpi` without changing their bytes or signatures; historical TouchUp manifests keep their old prefix. It reveals the current XPI for installation through Firefox's Add-ons Manager. Each changed extension release needs an increasing manifest version, new signing, and installation; this does not require Mac admin rights.
 
-## Use TouchUp
+## Use Pinpoint
 
-1. From the project root, install dependencies once, then start TouchUp whenever you use TouchUp. Keep the server running:
+1. From the project root, install dependencies once, then start Pinpoint whenever you use it. Keep the server running:
 
 ```bash
 npm --prefix feedback-capture ci
@@ -28,25 +119,58 @@ npm --prefix feedback-capture start
 npm --prefix feedback-capture run package:firefox
 ```
 
-This creates `feedback-capture/artifacts/TouchUp_v<version>.zip`, with `<version>` read directly from `extension/manifest.json` (initially `TouchUp_v0.1.0.zip`). The launcher uses the same filename automatically. Each manifest version gets its own ZIP; rebuilding that version updates only its matching ZIP.
+This creates `feedback-capture/artifacts/Pinpoint_v<version>.zip`, with `<version>` read directly from `extension/manifest.json`. The launcher uses the same filename automatically. Each manifest version gets its own ZIP; rebuilding that version updates only its matching ZIP.
 
-Returned signed packages use `TouchUp_v<version>.xpi`, with the version read from the XPI itself. Packaging and the launcher name downloaded XPIs automatically; to name them without building or starting the inbox, run `npm --prefix feedback-capture run name:firefox`. Conflicting signed packages with the same version are reported instead of overwritten.
+Returned signed packages use `Pinpoint_v<version>.xpi`, with the version read from the XPI itself. Packaging and the launcher name downloaded XPIs automatically; run `npm --prefix feedback-capture run name:firefox` to name them independently. Conflicting signed packages with the same version are reported instead of overwritten.
 
 3. For a permanent install in regular Firefox, submit that ZIP as an **unlisted** add-on at <https://addons.mozilla.org/developers/> and download the signed XPI. Mozilla signing is required for each release; the developer account is a one-time setup, not a macOS admin install.
 
-4. In Firefox 140 or newer, open `about:addons`, open the gear menu, and choose **Install Add-on From File…**. Select the signed XPI. Pin TouchUp to the toolbar if desired. This installation persists across Firefox restarts. Open TouchUp's **Preferences** from its add-on details to grant TouchUp access, view the Mac and Windows shortcut defaults, see your active shortcut, change it in Firefox, and open TouchUp.
+4. In Firefox 140 or newer, open `about:addons`, open the gear menu, and choose **Install Add-on From File…**. Select the signed XPI. Pin Pinpoint to the toolbar. Open its **Preferences** to grant Queue access, manage themes, and change shortcuts. The default is **Option + Shift + P** on macOS, **Alt + Shift + P** elsewhere; upgrades migrate the former default T shortcut without replacing other custom shortcuts.
 
-5. Open the website you want to report. Press the shortcut shown by TouchUp to start selecting immediately, or click the TouchUp toolbar icon and choose **Select Element**. Change the shortcut in Firefox's **Manage Extension Shortcuts** settings if needed.
+5. Open the website you want to report. Press the shortcut shown by Pinpoint to start selecting immediately, or click its toolbar icon and choose **Select Element**.
 
-6. Click the target element to select it without activating it, describe the desired change, and choose **Save to Inbox**. Repeat for each report. Press Escape while selecting to cancel.
+6. Click the target element without activating it. The capture form opens beside it, with a non-interactive 25%-opacity pink rectangle highlighting the active target. It follows page/nested scrolling and resizing, avoids covering the target when space allows, and stays within small viewports with internal scrolling. Describe the desired change and choose **Save to Queue**. Repeat for each report. Press Escape to cancel. **Queue (N Fixes)** below **Select Element** opens the full Queue; recent-fix previews and View all are removed.
 
-7. Review saved bugs in TouchUp at <http://127.0.0.1:4321/>. Returning focus to TouchUp refreshes the list. The Markdown files are in `TouchUp/` at the project root; multiline descriptions and blank lines are retained.
+7. Review saved fixes in the Queue at <http://127.0.0.1:4321/>. Returning focus refreshes the list and theme. Markdown files remain in `TouchUp/` at the project root; multiline descriptions and blank lines are retained.
 
-   Optional settings (the extension's **More settings…** page) add a **Type** line (`Layout`, `Text`, `Media`, `Interaction` or `Performance`; the skill explains where each points the agent) to notes, save a screenshot of the selected element beside its note as `fix-<timestamp>-<id>.png` (via `PUT /api/screenshot?name=<note>.md`, PNG only, up to 4 MB), open the Inbox after saving, and change the popup tooltip delay. Screenshots are on by default, saved at a fixed scale with a fixed-width outline, and shown at half their pixel size in the Inbox so every outline looks equally thick. Removing a fix, or clearing the Inbox, deletes its screenshot too.
+   The optional category dropdown adds a **Type** line (`Layout`, `Text`, `Media`, `Interaction` or `Performance`). The Queue retains this dropdown when editing. **More settings…** controls screenshots, opening the Queue after saving, and tooltip delay. Screenshots are on by default and share the note's full stem with a `.png` extension (PNG only, up to 4 MB), at a fixed scale with a pink outline. The Queue displays them at half their pixel size. Removing or clearing fixes deletes their screenshots too.
 
-8. When ready, choose **Send to agent** in the popup or **Send to Agent** in the Inbox and paste `/TouchUp` into the AI Agent chat. The `/touchup` skill treats it as the handoff trigger, asks about ambiguities, runs focused checks, and deletes only notes whose fixes pass. The extension cannot start or submit work to an existing Copilot conversation by itself.
+8. Choose **Send Queue To Agent** in either UI. Pinpoint opens your project in VS Code and starts an agent chat with the request and skill attached, so there is nothing to paste. If VS Code or its `code` command is missing, the same request is copied for pasting. The compatible `touchup` skill presents selectable choices for every fix, runs focused checks, and deletes only completed notes. The handoff always starts a new chat; it cannot continue an existing conversation. The main popup's **Agent is Connected / Agent is Offline** indicator means the local Queue was checked, not that an agent chat is connected. Hover or keyboard-focus it for recovery instructions; click to retry or allow local access. Queue/selection connection failures update this single indicator without duplicate banners.
 
-Install dependencies once per project with `npm --prefix feedback-capture ci`. The inbox is local to your machine at `127.0.0.1:4321`. Use `npm --prefix feedback-capture run dev` for development with live reload.
+Themes are available only in extension settings: **Dark** (the pink default),
+**Light**, and **Ember**. The Queue follows the saved choice without a picker.
+Legacy Cyberpunk (`glass`) preferences normalize to Dark. Opening the extension
+reads the shared saved theme instead of overwriting it with a stale browser
+preference. Offline or mismatched services produce visible synchronization errors.
+
+An extension ZIP updates only the extension. If the Queue still shows old
+branding, stop the old server and start `TouchUp.command` from this kit. Verify
+both `app` and `extensionId` in health: the original project may also be named
+Pinpoint. Existing TouchUp notes stay in place; the original project's feedback
+is not automatically imported.
+
+## Fix filenames
+
+New notes use `Fix-<project>-<DD-MM-YYYY>-<NNN>.md`, for example
+`Fix-TouchUp-24-11-2026-001.md`. The project is the basename of the resolved
+`FEEDBACK_PROJECT_ROOT` (the host project root by default). Its filename-safe
+slug retains case and Unicode letters/numbers, replaces spaces and unsafe
+characters with hyphens, and is limited to 40 code points for portable paths.
+The date uses the server's local calendar at creation.
+
+Numbers start at 001 each project/day, grow beyond three digits, and are reserved
+in `.pinpoint-sequences.json` before exclusive note creation. In-process saves
+share the existing mutation lock; an exclusive-write collision advances the
+number without overwriting a file. Deleting individual notes, clearing the
+Queue, or restarting the server never resets reserved numbers. Failed writes
+can leave gaps. Do not remove the counter file when processing feedback.
+
+Existing timestamp/legacy notes and screenshots remain valid and are not renamed.
+New notes sort by their preserved file time (numeric filenames break ties);
+legacy timestamp names retain their original ordering. Edits do not reorder
+notes. Do not lexically sort DD-MM-YYYY filenames to infer creation order.
+
+Install dependencies once per project with `npm --prefix feedback-capture ci`. The Queue is local to your machine at `127.0.0.1:4321`. Use `npm --prefix feedback-capture run dev` for development with live reload.
 
 Run `npm --prefix feedback-capture test`, `npm --prefix feedback-capture run check`, and `npm --prefix feedback-capture run lint:firefox` before rebuilding a changed release. Packaging uses the locked `web-ext` version rather than downloading the latest tool on each run.
 
@@ -59,13 +183,13 @@ npm --prefix feedback-capture exec -- playwright install firefox
 npm --prefix feedback-capture run test:browser
 ```
 
-The separate browser command builds the inbox, then runs Node's test runner against headless Firefox on an ephemeral loopback port with temporary report storage. It covers selection without triggering page handlers or native link/form navigation, saving after an explicit failure, and inbox focus-event refresh, multiline rendering, and removal. Test contexts, server connections, and report folders are closed or removed after the run; your normal inbox and Firefox profile are not used.
+The browser command builds the Queue, then runs Node's test runner against headless Firefox on an ephemeral loopback port with temporary feedback storage. It covers selection, screenshot saving, retry behavior, Queue refresh/edit/removal, compact popup counts and handoff, settings, theme/logo synchronization, header spacing, and removal hover styling. Test contexts, server connections, and report folders are cleaned up afterward; your normal Queue and Firefox profile are not used.
 
-The tests load the unchanged capture and background scripts with mocked WebExtension messaging and permission APIs. The fixed collector URL is mapped to the isolated test server, and the harness retains a reference to the closed shadow root without opening it. Headless Firefox does not emit native window-focus events when switching Playwright pages, so the inbox test dispatches a focus event to verify the handler and ensuing real API refresh. These tests do not cover OS-level focus transitions, actual toolbar injection, permission prompts, extension shortcuts, signing, or add-on installation. `npm test` remains the fast, browser-free suite.
+The tests load the actual capture/background scripts with mocked WebExtension APIs. The fixed collector URL is mapped to the isolated server, and the harness retains the closed shadow root without opening it. Focus events are dispatched explicitly in headless Firefox. These tests do not cover OS-level focus, actual toolbar injection, permission prompts, native shortcut registration, signing, or installation. `npm test` also covers shortcut-upgrade decisions, API/storage behavior, packaging, and launcher identity checks.
 
 ## Reuse In Another Project
 
-Copy the `feedback-capture/` folder and `TouchUp.command` into the target project's root. Copy `feedback-capture/skills/touchup/SKILL.md` to `.github/skills/touchup/SKILL.md`. Run the launcher there to install dependencies and start the inbox. Reports are written to `TouchUp/` next to the launcher. Add `/TouchUp/` to the target project's `.gitignore` if notes should stay local. To save notes somewhere else, set `FEEDBACK_PROJECT_ROOT` to the target project directory before starting the server.
+Copy the `feedback-capture/` folder and `TouchUp.command` into the target project's root. The skill installs itself into `.github/skills/touchup/SKILL.md` whenever the Queue starts or a batch is sent (an existing custom copy is kept as `SKILL.previous.md`). Run the launcher there to install dependencies and start the inbox. Reports are written to `TouchUp/` next to the launcher. Add `/TouchUp/` to the target project's `.gitignore` if notes should stay local. To save notes somewhere else, set `FEEDBACK_PROJECT_ROOT` to the target project directory before starting the server.
 
 The `/touchup` Copilot skill can be installed in the user profile to work across projects. It processes notes as a batch, asks about ambiguous items before editing, and follows the current project's conventions.
 

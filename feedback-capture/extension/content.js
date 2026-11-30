@@ -10,23 +10,22 @@
     <style>
       :host { color-scheme: dark; }
       * { box-sizing:border-box; }
-      .outline { position:fixed; display:none; border:2px solid #c4f76c; box-shadow:0 0 0 1px #111510; background:rgba(196,247,108,.08); border-radius:0; pointer-events:none; }
-      .outline::after { content:""; position:absolute; top:-4px; right:-4px; width:7px; height:7px; background:#c4f76c; border:1px solid #111510; }
-      .panel { --fg:#eff2e7; --muted:#a7afa0; --panel-bg:#1c211a; --panel-border:#394332; --field-bg:#111510; --field-border:#4a5940; --btn-bg:#252d21; --btn-hover:#313d2a; --accent:#c4f76c; --accent-hover:#d3ff8c; --accent-text:#111510; position:fixed; top:16px; right:16px; width:min(380px,calc(100vw - 32px)); padding:20px; overflow:hidden; isolation:isolate; color:var(--fg); background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.16); pointer-events:auto; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
-      .panel[data-theme="light"] { --fg:#192016; --muted:#526047; --panel-bg:#fff; --panel-border:#c4ceba; --field-bg:#f1f3eb; --field-border:#879777; --btn-bg:#e7ecdf; --btn-hover:#dce5d1; --accent:#365513; --accent-hover:#29420e; --accent-text:#f5faed; color-scheme:light; }
-      .panel[data-theme="glass"] { --panel-bg:#222e20; --panel-border:#465840; --btn-bg:#2e3c2a; --btn-hover:#3a4b34; }
-      .panel[data-theme="vice"] { --panel-bg:#2a221c; --panel-border:#594637; --btn-bg:#382d23; --btn-hover:#493a2b; --accent:#f5ca88; --accent-hover:#ffdda6; }
+      .outline { position:fixed; display:none; border:2px solid var(--pin-color,#f70898); box-shadow:0 0 0 1px #151216; background:var(--hover-fill,rgba(247,8,152,.08)); border-radius:0; pointer-events:none; }
+      .outline[data-selected] { background:var(--selected-fill,rgba(247,8,152,.25)); }
+      .outline::after { content:""; position:absolute; top:-4px; right:-4px; width:7px; height:7px; background:var(--pin-color,#f70898); border:1px solid #151216; }
+      .panel { --fg:#f5f0f5; --muted:#b6aab8; --panel-bg:#211c22; --panel-border:#443848; --field-bg:#151216; --field-border:#79667f; --btn-bg:#302734; --btn-hover:#403247; --accent:#f70898; --accent-hover:#ff39b0; --accent-text:#160b12; position:fixed; top:16px; left:16px; width:min(380px,calc(100vw - 32px)); max-height:calc(100vh - 32px); padding:20px; overflow:auto; isolation:isolate; color:var(--fg); background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.16); pointer-events:auto; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+      .panel[data-theme="light"] { --fg:#252125; --muted:#6b5b6d; --panel-bg:#fff; --panel-border:#d9ccd9; --field-bg:#f7f3f7; --field-border:#99869e; --btn-bg:#f0e8f0; --btn-hover:#e6d9e7; color-scheme:light; }
+      .panel[data-theme="vice"] { --fg:#f7efe7; --muted:#c5b3a1; --panel-bg:#2a221c; --panel-border:#594637; --field-bg:#201914; --field-border:#806753; --btn-bg:#382d23; --btn-hover:#493a2b; --accent:#f5ca88; --accent-hover:#ffdda6; --accent-text:#201914; }
       .panel[hidden] { display:none; }
       .brand { display:flex; align-items:center; justify-content:space-between; color:var(--fg); font-size:12px; font-weight:600; }
-      .brand-name { display:flex; align-items:center; gap:7px; font-size:15px; letter-spacing:-.4px; }
-      .brand-mark { width:20px; height:20px; color:var(--accent); }
+      .brand-logo { display:block; width:132px; height:auto; }
       .mode { color:var(--muted); font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
       h2 { margin:16px 0 6px; font:600 21px/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:-.02em; }
       .target { overflow:hidden; margin:0 0 14px; color:var(--muted); font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; text-overflow:ellipsis; white-space:nowrap; }
       label, .label { display:block; margin-bottom:7px; color:var(--fg); font-size:13px; font-weight:600; }
       textarea { display:block; width:100%; min-height:104px; resize:vertical; padding:10px 12px; color:var(--fg); background:var(--field-bg); border:1px solid var(--field-border); border-radius:6px; outline:none; text-shadow:none; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
       select { display:block; width:100%; min-height:42px; margin-bottom:12px; padding:0 12px; color:var(--fg); background:var(--field-bg); border:1px solid var(--field-border); border-radius:6px; text-shadow:none; font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; cursor:pointer; }
-      select option { color:#1b1b25; background:#fff; }
+      select option { color:var(--fg); background:var(--field-bg); }
       select:focus-visible { border-color:var(--fg); outline:2px solid var(--fg); outline-offset:2px; }
       textarea::placeholder { color:var(--fg); opacity:.7; }
       textarea:focus-visible { border-color:var(--fg); outline:2px solid var(--fg); outline-offset:2px; }
@@ -45,25 +44,84 @@
     </style>
     <div class="outline"></div>
     <section class="panel" hidden>
-      <div class="brand"><span class="brand-name"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13V5h8M19 27h8v-8M5 19v8h8" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M19 5h8v8h-8z" fill="currentColor"/></svg>TouchUp</span><span class="mode">ELEMENT SELECTED</span></div>
+      <div class="brand"><img class="brand-logo" alt="Pinpoint" /><span class="mode">ELEMENT SELECTED</span></div>
       <h2>Good catch.</h2>
       <p class="target"></p>
       <label for="feedback-category">Category (optional)</label>
       <select id="feedback-category"><option value="">No category</option></select>
       <label for="feedback-note">Describe what to fix</label>
       <textarea id="feedback-note" maxlength="5000" placeholder="What happened, and what should change?"></textarea>
-      <div class="actions"><button class="cancel" type="button">Cancel</button><button class="save" type="button">Save to Inbox</button></div>
+      <div class="actions"><button class="cancel" type="button">Cancel</button><button class="save" type="button">Save to Queue</button></div>
       <p class="notice" role="status"></p>
     </section>`;
   document.documentElement.append(host);
-  try {
-    browser.storage.local.get({ theme: "dark" }).then(({ theme }) => {
-      if (theme === "glass" || theme === "dark" || theme === "light" || theme === "vice") shadow.querySelector(".panel").dataset.theme = theme;
-    }).catch(() => {});
-  } catch {}
-
   const outline = shadow.querySelector(".outline");
   const panel = shadow.querySelector(".panel");
+  const brandLogo = shadow.querySelector(".brand-logo");
+  let panelAppearance;
+  let appearanceRequest = 0;
+  const designProperties = ["--fg","--muted","--panel-bg","--panel-border","--field-bg","--field-border","--btn-bg","--btn-hover","--accent","--accent-hover","--accent-text"];
+  async function applyPanelAppearance(appearance) {
+    panelAppearance = appearance;
+    const request = ++appearanceRequest;
+    if (!appearance || appearance.design === "classic") {
+      if (panel.dataset.design) {
+        for (const name of designProperties) panel.style.removeProperty(name);
+        for (const name of ["--pin-color","--hover-fill","--selected-fill"]) host.style.removeProperty(name);
+        delete panel.dataset.design;
+        panel.style.removeProperty("color-scheme");
+        applyPanelTheme(panel.dataset.theme);
+      }
+      return;
+    }
+    try {
+      const {isAppearance,getAppearanceMigration,appearanceTokens,getWorld} = await import(browser.runtime.getURL("designs.mjs"));
+      if (request !== appearanceRequest) return;
+      const migrated = getAppearanceMigration(appearance);
+      if (migrated) {
+        console.info("Pinpoint updated the feedback panel's previous appearance.");
+        appearance = migrated;
+        panelAppearance = appearance;
+      }
+      if (!isAppearance(appearance)) throw new Error("Unknown feedback panel palette.");
+      const tokens = appearanceTokens(appearance);
+      const mapping = {"--fg":"--text","--muted":"--muted","--panel-bg":"--glass-fill","--panel-border":"--glass-border","--field-bg":"--field-bg","--field-border":"--field-border","--btn-bg":"--button-fill","--btn-hover":"--button-fill-hover","--accent":"--accent-fill","--accent-hover":"--accent-fill-hover","--accent-text":"--accent-text"};
+      for (const [name,token] of Object.entries(mapping)) panel.style.setProperty(name,tokens[token]);
+      panel.dataset.design = appearance.design;
+      const theme = getWorld(appearance).themes[appearance.palette];
+      panel.style.colorScheme = theme.scheme;
+      host.style.setProperty("--pin-color",theme.accent);
+      const rgb = theme.accent.slice(1).match(/../g).map(channel=>parseInt(channel,16)).join(",");
+      host.style.setProperty("--hover-fill",`rgba(${rgb},.08)`);
+      host.style.setProperty("--selected-fill",`rgba(${rgb},.25)`);
+      brandLogo.src = browser.runtime.getURL(theme.scheme === "light" ? "pinbox-logo-light.png" : "pinbox-logo-dark.png");
+    } catch (error) {
+      console.error("Pinpoint could not apply the feedback panel palette.",error);
+      shadow.querySelector(".notice").textContent = "Your palette could not load. The default capture panel is still available.";
+    }
+  }
+  function applyPanelTheme(theme) {
+    const normalized = theme === "glass" ? "dark" : theme;
+    panel.dataset.theme = ["dark", "light", "vice"].includes(normalized) ? normalized : "dark";
+    brandLogo.src = browser.runtime.getURL(panel.dataset.theme === "light" ? "pinbox-logo-light.png" : "pinbox-logo-dark.png");
+  }
+  applyPanelTheme("dark");
+  try {
+    browser.storage.local.get({ theme: "dark", appearance: undefined }).then(({ theme, appearance }) => {
+      applyPanelTheme(theme);
+      applyPanelAppearance(appearance);
+    }).catch((error) => console.error("Pinpoint could not load the feedback panel theme.", error));
+  } catch (error) {
+    console.error("Pinpoint could not load the feedback panel theme.", error);
+  }
+  function updateTheme(changes, area) {
+    if (area === "local" && changes.theme) {
+      applyPanelTheme(changes.theme.newValue);
+      applyPanelAppearance(panelAppearance);
+    }
+    if (area === "local" && changes.appearance) applyPanelAppearance(changes.appearance.newValue);
+  }
+  browser.storage?.onChanged?.addListener(updateTheme);
   const targetLabel = shadow.querySelector(".target");
   const note = shadow.querySelector("textarea");
   const categorySelect = shadow.querySelector("#feedback-category");
@@ -85,6 +143,7 @@
     browser.storage.local.get(settings).then((stored) => Object.assign(settings, stored)).catch(() => {});
   } catch {}
   let screenshotData = "";
+  let screenshotSelection;
   const notice = shadow.querySelector(".notice");
   const saveButton = shadow.querySelector(".save");
   let selectedElement = null;
@@ -94,6 +153,7 @@
   let hoveredElement = null;
   let disposed = false;
   const guardedEvents = ["mousedown", "pointerup", "mouseup", "click", "auxclick", "dblclick", "contextmenu"];
+  const resizeObserver = new ResizeObserver(refreshOutline);
 
   for (const eventName of ["click", "keydown", "keypress", "keyup", "pointerdown", "pointerup", "mousedown", "mouseup"]) {
     panel.addEventListener(eventName, (event) => event.stopPropagation());
@@ -103,13 +163,39 @@
     return target === host || host.contains(target) || shadow.contains(target);
   }
 
-  function showOutline(element) {
-    const rect = element.getBoundingClientRect();
+  function showOutline(rect) {
     outline.style.display = "block";
     outline.style.left = `${rect.left}px`;
     outline.style.top = `${rect.top}px`;
     outline.style.width = `${rect.width}px`;
     outline.style.height = `${rect.height}px`;
+  }
+
+  function positionPanel(rect) {
+    const margin = 16;
+    const gap = 12;
+    const { width, height } = panel.getBoundingClientRect();
+    const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+    const left = clamp(rect.left, 0, window.innerWidth);
+    const right = clamp(rect.right, 0, window.innerWidth);
+    const top = clamp(rect.top, 0, window.innerHeight);
+    const bottom = clamp(rect.bottom, 0, window.innerHeight);
+    // Prefer a clear side of the element; on cramped pages cover as little of it as possible.
+    const candidates = [
+      { x: right + gap, y: top },
+      { x: left - width - gap, y: top },
+      { x: left, y: bottom + gap },
+      { x: left, y: top - height - gap },
+    ].map(({ x, y }) => {
+      x = clamp(x, margin, window.innerWidth - width - margin);
+      y = clamp(y, margin, window.innerHeight - height - margin);
+      const overlap = Math.max(0, Math.min(x + width, right) - Math.max(x, left))
+        * Math.max(0, Math.min(y + height, bottom) - Math.max(y, top));
+      return { x, y, overlap };
+    });
+    const best = candidates.reduce((best, candidate) => candidate.overlap < best.overlap ? candidate : best);
+    panel.style.left = `${best.x}px`;
+    panel.style.top = `${best.y}px`;
   }
 
   function stopSelecting() {
@@ -119,6 +205,7 @@
     document.removeEventListener("keydown", onEscape, true);
     document.removeEventListener("scroll", refreshOutline, true);
     window.removeEventListener("resize", refreshOutline);
+    resizeObserver.disconnect();
     if (outlineFrame) window.cancelAnimationFrame(outlineFrame);
     outlineFrame = 0;
     hoveredElement = null;
@@ -134,10 +221,14 @@
   }
 
   function refreshOutline() {
-    if (outlineFrame || !hoveredElement) return;
+    if (outlineFrame || !(panel.hidden ? hoveredElement : selectedElement)) return;
     outlineFrame = window.requestAnimationFrame(() => {
       outlineFrame = 0;
-      if (hoveredElement) showOutline(hoveredElement);
+      const element = panel.hidden ? hoveredElement : selectedElement;
+      if (!element) return;
+      const rect = element.getBoundingClientRect();
+      showOutline(rect);
+      if (!panel.hidden) positionPanel(rect);
     });
   }
 
@@ -147,6 +238,7 @@
     stopSelecting();
     if (savedTimer) window.clearTimeout(savedTimer);
     browser.runtime.onMessage.removeListener(onMessage);
+    browser.storage?.onChanged?.removeListener(updateTheme);
     host.remove();
     window.__touchupCapture = false;
   }
@@ -189,13 +281,22 @@
     if (disposed) return;
     if (targetLabel) targetLabel.textContent = `${element.tagName.toLowerCase()} ${buildSelector(element)}`;
     panel.hidden = false;
-    note.focus();
+    outline.dataset.selected = "";
+    const rect = element.getBoundingClientRect();
+    showOutline(rect);
+    positionPanel(rect);
+    document.addEventListener("scroll", refreshOutline, true);
+    window.addEventListener("resize", refreshOutline);
+    resizeObserver.observe(element);
+    resizeObserver.observe(panel);
+    note.focus({ preventScroll: true });
   }
 
   // Captures the visible tab before the panel opens, then crops around the element and outlines it.
   // Every picture uses the same pixels-per-page-pixel and outline width, so outlines look identical.
   async function captureSelection(element) {
     screenshotData = "";
+    screenshotSelection = undefined;
     try {
       const rect = element.getBoundingClientRect();
       if (rect.width < 1 || rect.height < 1) return;
@@ -212,18 +313,15 @@
       canvas.height = Math.max(1, Math.round(region.height * scale));
       const context = canvas.getContext("2d");
       context.drawImage(image, region.left * sourceScale, region.top * sourceScale, region.width * sourceScale, region.height * sourceScale, 0, 0, canvas.width, canvas.height);
-      const line = 6;
-      context.strokeStyle = "#c4f76c";
-      context.lineWidth = line;
-      context.strokeRect(
-        (rect.left - region.left) * scale + line / 2,
-        (rect.top - region.top) * scale + line / 2,
-        Math.max(1, rect.width * scale - line),
-        Math.max(1, rect.height * scale - line),
-      );
+      const left = Math.max(region.left,rect.left);
+      const top = Math.max(region.top,rect.top);
+      const right = Math.min(region.left+region.width,rect.right);
+      const bottom = Math.min(region.top+region.height,rect.bottom);
+      screenshotSelection = {x:(left-region.left)/region.width,y:(top-region.top)/region.height,width:(right-left)/region.width,height:(bottom-top)/region.height};
       screenshotData = canvas.toDataURL("image/png");
     } catch {
       screenshotData = "";
+      screenshotSelection = undefined;
     }
   }
 
@@ -304,7 +402,7 @@
       return;
     }
     saveButton.disabled = true;
-    notice.textContent = "Saving to Inbox…";
+    notice.textContent = "Saving to Queue…";
     try {
       const result = await browser.runtime.sendMessage({
         type: "SAVE_FEEDBACK",
@@ -312,17 +410,18 @@
           comment,
           tag: categorySelect.value,
           screenshot: screenshotData || undefined,
+          screenshotSelection,
           page: { url: location.href, title: document.title },
           element: getElementData(selectedElement),
         },
       });
       if (disposed) return;
-      notice.textContent = `Saved to Inbox as ${result.name}`;
-      saveButton.textContent = "Report Saved";
+      notice.textContent = `Saved to Queue as ${result.name}`;
+      saveButton.textContent = "Saved to Queue";
       savedTimer = window.setTimeout(cleanup, 1100);
     } catch (error) {
       if (disposed) return;
-      notice.textContent = error.message ?? "Could not reach Inbox.";
+      notice.textContent = error.message ?? "Could not reach Queue.";
       saveButton.disabled = false;
     }
   });

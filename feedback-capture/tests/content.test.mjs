@@ -51,7 +51,14 @@ function capture() {
   const listeners = new Set();
   const context = vm.createContext({
     window, document, HTMLElement: Element,
-    browser: { runtime: { onMessage: { addListener: (fn) => listeners.add(fn), removeListener: (fn) => listeners.delete(fn) } } },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    browser: {
+      runtime: {
+        getURL: (name) => `moz-extension://pinpoint/${name}`,
+        onMessage: { addListener: (fn) => listeners.add(fn), removeListener: (fn) => listeners.delete(fn) },
+      },
+      storage: { local: { get: async (defaults) => defaults } },
+    },
   });
   return { document, window, frames, listeners, start: () => vm.runInContext(source, context) };
 }
@@ -88,4 +95,34 @@ test("hovering measures at most once per frame and ignores unchanged targets", (
   assert.equal(app.frames.size, 1);
   app.document.documentElement.lastChild.shadow.querySelector(".cancel").dispatch("click");
   assert.equal(app.frames.size, 0);
+});
+
+test("the Pinpoint upgrade migrates the former default shortcut without replacing custom shortcuts", async (t) => {
+  const background = readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
+  const cases = [
+    { reason: "update", previousVersion: "0.1.3", shortcut: "Alt+Shift+T", migrate: true },
+    { reason: "update", previousVersion: "0.1.1", shortcut: "Alt+Shift+Q", migrate: false },
+    { reason: "update", previousVersion: "0.1.4", shortcut: "Alt+Shift+T", migrate: false },
+    { reason: "install", shortcut: "Alt+Shift+P", migrate: false },
+  ];
+  for (const scenario of cases) {
+    await t.test(`${scenario.reason} ${scenario.previousVersion ?? ""} ${scenario.shortcut}`, async () => {
+      let installed;
+      const updates = [];
+      const browser = {
+        runtime: {
+          onMessage: { addListener() {} },
+          onInstalled: { addListener: (callback) => { installed = callback; } },
+        },
+        commands: {
+          onCommand: { addListener() {} },
+          getAll: async () => [{ name: "start-element-selection", shortcut: scenario.shortcut }],
+          update: async (details) => updates.push({ ...details }),
+        },
+      };
+      vm.runInNewContext(background, { browser, console });
+      await installed(scenario);
+      assert.deepEqual(updates, scenario.migrate ? [{ name: "start-element-selection", shortcut: "Alt+Shift+P" }] : []);
+    });
+  }
 });

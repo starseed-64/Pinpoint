@@ -3,27 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#111510" />
+    <meta name="theme-color" content="#151216" />
     <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="options.css" />
-    <title>TouchUp Settings</title>
+    <link rel="stylesheet" href="appearance-settings.css" />
+    <title>Pinpoint Settings</title>
   </head>
   <body>
     <main class="settings card">
       <header class="brand">
-        <img class="brand-logo" src="touchup-logo-dark.svg" alt="TouchUp" />
+        <img class="brand-logo" src="pinbox-logo-dark.png" alt="Pinpoint" />
         <div>
-          <p class="eyebrow">TOUCHUP</p>
+          <p class="eyebrow">PINPOINT</p>
           <h1>Settings</h1>
         </div>
       </header>
 
+      <section data-appearance-settings aria-label="Interface design"></section>
       <section class="inbox-access-setting" aria-labelledby="inbox-access-title">
         <div>
-          <h2 id="inbox-access-title">Inbox access</h2>
+          <h2 id="inbox-access-title">Queue access</h2>
           <p id="inbox-access-status" role="status" aria-live="polite">Checking access…</p>
         </div>
-        <button id="grant-inbox-access" class="button settings-action" type="button">Grant Inbox Access</button>
+        <button id="grant-inbox-access" class="button settings-action" type="button">Grant Queue Access</button>
       </section>
 
       <section class="shortcut-setting" aria-labelledby="shortcut-title">
@@ -37,11 +39,11 @@
 
       <section class="theme-setting" aria-labelledby="theme-title">
         <div>
-          <h2 id="theme-title">UI Theme</h2>
-          <p>Applies to the TouchUp popup, settings and the report panel.</p>
+          <h2 id="theme-title">Theme</h2>
+          <p>Shared by the Queue, popup, settings, and feedback panel.</p>
+          <p data-theme-status role="status" aria-live="polite"></p>
         </div>
         <div class="theme-options" role="radiogroup" aria-labelledby="theme-title">
-          <label><input type="radio" name="theme" value="glass" /><span>Sage</span></label>
           <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
           <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
           <label><input type="radio" name="theme" value="vice" /><span>Ember</span></label>
@@ -63,8 +65,8 @@
 
       <section class="pref" aria-labelledby="auto-open-title">
         <div>
-          <h2 id="auto-open-title">Open Inbox after saving</h2>
-          <p>Open the Inbox in a new tab every time you save a fix.</p>
+          <h2 id="auto-open-title">Open Queue after saving</h2>
+          <p>Open the Queue in a new tab every time you save a fix.</p>
         </div>
         <input id="auto-open-inbox" class="check" type="checkbox" aria-labelledby="auto-open-title" />
       </section>
@@ -80,14 +82,16 @@
       <section class="pref" aria-labelledby="reset-title">
         <div>
           <h2 id="reset-title">Reset all settings</h2>
-          <p id="reset-status" role="status" aria-live="polite">Restore every TouchUp setting, including the shortcut, to its default.</p>
+          <p id="reset-status" role="status" aria-live="polite">Restore every Pinpoint setting, including the shortcut, to its default.</p>
         </div>
         <button id="reset-all" class="button" type="button">Reset</button>
       </section>
 
-      <p class="hint">Start TouchUp.command if Inbox is not running. Reports stay on this computer in the <code>TouchUp/</code> folder.</p>
+      <p class="hint">Start TouchUp.command if Queue is not running. Fixes stay on this computer in the <code>TouchUp/</code> folder.</p>
     </main>
+    <script src="inbox.js"></script>
     <script src="shared.js"></script>
     <script src="options.js"></script>
+    <script src="appearance-settings.js"></script>
   </body>
 </html>

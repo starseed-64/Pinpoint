@@ -21,11 +21,10 @@ kbd { display: inline-block; padding: 3px 6px; color: var(--text); background: v
 .hint code { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
 
 .select { min-height: 44px; flex: 0 0 auto; padding: 0 12px; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font: 600 13px var(--font-sans); cursor: pointer; }
-.select option { color: #1b1b25; background: #fff; }
+.select option { color: var(--text); background: var(--field-bg); }
 .select:focus-visible, .check:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .check { flex: 0 0 auto; width: 24px; height: 24px; margin: 0; accent-color: var(--pink-text); cursor: pointer; }
-:root[data-theme="light"] .brand-logo { content: url("touchup-logo-light.svg"); }
-.theme-options { display: grid; grid-template-columns: repeat(2, 5rem); gap: 8px; flex: 0 0 auto; }
+.theme-options { display: grid; grid-template-columns: repeat(3, 5rem); gap: 8px; flex: 0 0 auto; }
 .theme-options label { position: relative; display: block; }
 .theme-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .theme-options span { display: grid; place-items: center; min-height: 44px; line-height: 1; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); font-size: 13px; font-weight: 600; transition: background-color 150ms ease; }
@@ -38,9 +37,7 @@ kbd { display: inline-block; padding: 3px 6px; color: var(--text); background: v
   .card { padding: 1.25rem; }
   .inbox-access-setting, .shortcut-setting, .theme-setting, .pref { align-items: stretch; flex-direction: column; gap: 12px; }
   .button { align-self: flex-start; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .card, .button { background: var(--solid-fill); }
+  .theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { firefox } from "playwright";
+import { designWorlds, mainWorlds, mainAppearances, curatedDefault } from "../../extension/designs.mjs";
+import { handoffText } from "../../extension/handoff.mjs";
+
+const manifest = JSON.parse(await readFile(new URL("../../extension/manifest.json", import.meta.url), "utf8"));
 
 const fixture = `<!doctype html>
 <html lang="en">
@@ -26,6 +30,8 @@ const fixture = `<!doctype html>
 </html>`;
 
 let projectRoot;
+let codeLog;
+let codeFail;
 let server;
 let browser;
 let baseUrl;
@@ -34,6 +40,14 @@ before(async () => {
   projectRoot = await mkdtemp(join(tmpdir(), "touchup-browser-test-"));
   process.env.FEEDBACK_PROJECT_ROOT = projectRoot;
   process.env.ASTRO_NODE_AUTOSTART = "disabled";
+  // A stand-in for VS Code's `code` command: records what Pinpoint would launch and never opens a real editor.
+  codeLog = join(projectRoot, "code.log");
+  codeFail = join(projectRoot, "code.fail");
+  const fakeCode = join(projectRoot, "fake-code");
+  await writeFile(fakeCode, `#!/bin/sh\nprintf '%s\\n' "$*" >> "${codeLog}"\n[ -f "${codeFail}" ] && exit 1\nexit 0\n`);
+  await chmod(fakeCode, 0o755);
+  process.env.PINPOINT_CODE_COMMAND = fakeCode;
+  process.env.PINPOINT_CODE_DELAY_MS = "0";
   const { handler } = await import("../../dist/server/entry.mjs");
   server = createServer((request, response) => {
     const pathname = request.url?.split("?")[0];
@@ -67,9 +81,19 @@ after(async () => {
   }
 });
 
+const codeCalls = async () => (await readFile(codeLog, "utf8").catch(() => "")).split("\n").filter(Boolean);
+const chatCalls = async () => (await codeCalls()).filter((call) => call.startsWith("chat "));
+
 beforeEach(async () => {
+  await rm(codeLog, { force: true });
+  await rm(codeFail, { force: true });
   const response = await fetch(`${baseUrl}/api/feedback?all=1`, { method: "DELETE" });
   assert.equal(response.status, 200);
+  await rm(join(projectRoot,"TouchUp",".pinpoint-history"),{recursive:true,force:true});
+  const theme = await fetch(`${baseUrl}/api/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: "dark" }) });
+  assert.equal(theme.status, 200);
+  const appearance = await fetch(`${baseUrl}/api/appearance`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ design:"classic",layout:0,palette:0 }) });
+  assert.equal(appearance.status, 200);
 });
 
 async function newPage(t) {
@@ -78,6 +102,17 @@ async function newPage(t) {
   page.setDefaultTimeout(5_000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error));
+  await page.route(`${baseUrl}/extension/*`, async (route) => {
+    const filename = new URL(route.request().url()).pathname.split("/").at(-1);
+    const contentType = filename.endsWith(".css") ? "text/css"
+      : /\.(?:m?js)$/.test(filename) ? "text/javascript"
+      : filename.endsWith(".png") ? "image/png"
+      : filename.endsWith(".svg") ? "image/svg+xml" : "text/html";
+    await route.fulfill({
+      contentType,
+      body: await readFile(new URL(`../../extension/${filename}`, import.meta.url)),
+    });
+  });
   t.after(async () => {
     await context.close();
     assert.deepEqual(errors, []);
@@ -88,7 +123,7 @@ async function newPage(t) {
 async function capturePage(t, settings = {}) {
   const page = await newPage(t);
   await page.goto(`${baseUrl}/capture-fixture`);
-  await page.evaluate(([collectorUrl, settings]) => {
+  await page.evaluate(([collectorUrl, settings, manifest]) => {
     const listeners = new Set();
     window.captureMessages = [];
     window.openedTabs = [];
@@ -99,6 +134,10 @@ async function capturePage(t, settings = {}) {
       tabs: {
         create: async (tab) => window.openedTabs.push(tab),
         captureVisibleTab: async () => {
+          window.captureOverlayState = {
+            outline: getComputedStyle(window.captureShadow.querySelector(".outline")).display,
+            panelHidden: window.captureShadow.querySelector(".panel").hidden,
+          };
           const canvas = document.createElement("canvas");
           canvas.width = window.innerWidth;
           canvas.height = window.innerHeight;
@@ -109,6 +148,9 @@ async function capturePage(t, settings = {}) {
         },
       },
       runtime: {
+        getManifest: () => manifest,
+        getURL: (name) => `${collectorUrl}/extension/${name}`,
+        onInstalled: { addListener() {} },
         onMessage: {
           addListener: (listener) => listeners.add(listener),
           removeListener: (listener) => listeners.delete(listener),
@@ -135,8 +177,8 @@ async function capturePage(t, settings = {}) {
       if (this.id === "__touchup-capture-host") window.captureShadow = root;
       return root;
     };
-  }, [baseUrl, settings]);
-  for (const filename of ["background.js", "content.js"]) {
+  }, [baseUrl, settings, manifest]);
+  for (const filename of ["inbox.js", "background.js", "content.js"]) {
     await page.addScriptTag({ path: fileURLToPath(new URL(`../../extension/${filename}`, import.meta.url)) });
   }
   return page;
@@ -149,23 +191,15 @@ async function captureControl(page, selector) {
   return element;
 }
 
-async function popupPage(t, access = true) {
+// Preserve the original interface's behavior checks for explicitly saved legacy settings.
+async function popupPage(t, access = true, filename = "popup.html", stored = {appearance:{design:"classic",layout:0,palette:0}}) {
   const page = await newPage(t);
-  await page.route(`${baseUrl}/extension/*`, async (route) => {
-    const filename = new URL(route.request().url()).pathname.split("/").at(-1);
-    const contentType = filename.endsWith(".css") ? "text/css"
-      : filename.endsWith(".js") ? "text/javascript"
-      : filename.endsWith(".svg") ? "image/svg+xml" : "text/html";
-    await route.fulfill({
-      contentType,
-      body: await readFile(new URL(`../../extension/${filename}`, import.meta.url)),
-    });
-  });
-  await page.addInitScript(([collectorUrl, access]) => {
+  await page.addInitScript(([collectorUrl, access, manifest, stored]) => {
     window.openedTabs = [];
     window.calls = { request: 0, executeScript: 0, update: [], reset: 0, options: 0 };
-    window.stored = {};
-    window.shortcut = "Alt+Shift+T";
+    window.stored = { ...stored };
+    window.shortcut = manifest.commands["start-element-selection"].suggested_key.default;
+    window.feedbackRequests = [];
     window.copiedBrief = "";
     window.clipboardFailure = false;
     window.close = () => {};
@@ -183,10 +217,10 @@ async function popupPage(t, access = true) {
       commands: {
         getAll: async () => [{ name: "start-element-selection", shortcut: window.shortcut }],
         update: async (details) => { window.calls.update.push(details); window.shortcut = details.shortcut; },
-        reset: async () => { window.calls.reset += 1; window.shortcut = "Alt+Shift+T"; },
+        reset: async () => { window.calls.reset += 1; window.shortcut = manifest.commands["start-element-selection"].suggested_key.default; },
       },
-      storage: { local: { get: async (defaults) => ({ ...defaults, ...window.stored }), set: async (values) => Object.assign(window.stored, values) } },
-      runtime: { openOptionsPage: async () => { window.calls.options += 1; } },
+      storage: { local: { get: async (defaults) => ({ ...defaults, ...window.stored }), set: async (values) => Object.assign(window.stored, values), clear: async () => { window.stored = {}; } } },
+      runtime: { getManifest: () => manifest, openOptionsPage: async () => { window.calls.options += 1; } },
       tabs: {
         create: async (tab) => window.openedTabs.push(tab),
         query: async () => [{ id: 1 }],
@@ -195,15 +229,359 @@ async function popupPage(t, access = true) {
       scripting: { executeScript: async () => { window.calls.executeScript += 1; } },
     };
     const nativeFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => nativeFetch(
-      typeof input === "string" ? input.replace("http://127.0.0.1:4321", collectorUrl) : input,
-      init,
-    );
-  }, [baseUrl, access]);
-  await page.goto(`${baseUrl}/extension/popup.html`);
-  await page.waitForFunction(() => document.querySelector("#connection-status").textContent !== "Checking…");
+    window.fetch = (input, init) => {
+      if (typeof input === "string" && input.includes("/api/feedback")) window.feedbackRequests.push(input);
+      return nativeFetch(typeof input === "string" ? input.replace("http://127.0.0.1:4321", collectorUrl) : input, init);
+    };
+  }, [baseUrl, access, manifest, stored]);
+  await page.goto(`${baseUrl}/extension/${filename}`);
+  if (filename === "popup.html") await page.waitForFunction(() => document.querySelector("#connection-status").textContent !== "Checking…");
+  await page.waitForFunction(() => document.querySelector("[data-theme-status]").textContent !== "");
+  await page.locator("#design-choice").waitFor({ state:"attached" });
   return page;
 }
+
+test("the design studio builds every layout and palette with working actions and persistent settings", async (t) => {
+  const saved = await fetch(`${baseUrl}/api/feedback`, { method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:{url:"https://example.test"},element:{tag:"button",selector:"#test"},comment:"A real queued fix."}) });
+  assert.equal(saved.status,201);
+  const page = await popupPage(t);
+  const layoutFailures=[];
+  for (const world of designWorlds) {
+    for (let layout=0;layout<world.layouts.length;layout++) {
+      for (let palette=0;palette<world.themes.length;palette++) {
+        await page.locator("#open-settings").click();
+        await page.locator("#design-choice").selectOption(world.id);
+        if (world.layouts.length > 1) await page.locator("#layout-choice").selectOption(String(layout));
+        await page.locator(`input[name="design-palette"][value="${palette}"]`).check();
+        await page.locator("#close-settings").click();
+        await page.waitForFunction(([design,layout,palette])=>window.stored.appearance?.design===design&&window.stored.appearance.layout===layout&&window.stored.appearance.palette===palette,[world.id,layout,palette]);
+        const issues = await page.locator(".p").evaluate(root=>{
+          const bounds=root.getBoundingClientRect();
+          return {
+            overflow:root.scrollWidth>root.clientWidth+1||root.scrollHeight>root.clientHeight+1,
+            clipped:[...root.querySelectorAll("button")].filter(button=>{
+              if (!button.getClientRects().length) return false;
+              const b=button.getBoundingClientRect();
+              return b.left<bounds.left-1||b.top<bounds.top-1||b.right>bounds.right+1||b.bottom>bounds.bottom+1||button.scrollWidth>button.clientWidth+1;
+            }).map(button=>button.getAttribute("aria-label")||button.textContent),
+          };
+        });
+        if (issues.overflow || issues.clipped.length) layoutFailures.push({design:`${world.name}/${layout}/${palette}`,...issues,dimensions:await page.locator(".p").evaluate(root=>({width:root.clientWidth,scrollWidth:root.scrollWidth,height:root.clientHeight,scrollHeight:root.scrollHeight}))});
+        const gear=await page.locator('[data-action="settings"]').first().evaluate(button=>{
+          const box=button.getBoundingClientRect();
+          const shape=button.querySelector("svg path").getBBox();
+          return {button:Math.abs(box.width-box.height),shape:Math.abs(shape.width-shape.height)};
+        });
+        assert(gear.button<=.5&&gear.shape<=.1,`${world.name}/${layout}/${palette} keeps a square gear`);
+        assert.equal(await page.locator("#connection-status").textContent(),"Agent Connected");
+        assert.equal(await page.locator('[data-action="send"]').first().getAttribute("aria-label"),"Send Queue To Agent");
+        const logo=page.locator(".p .brand-logo, .p .vector-rail img");
+        if(await logo.count()) assert.equal(await logo.first().evaluate(image=>image.complete&&image.naturalWidth>0),true);
+        const pinCalls=await page.evaluate(()=>window.calls.executeScript);
+        await page.locator('[data-action="pin"]').first().click();
+        await page.waitForFunction(before=>window.calls.executeScript===before+1,pinCalls);
+        if (world.id === "duet") await page.locator('[data-action="queue"]').click();
+        await page.locator("#send-to-agent").click();
+        await page.locator("#message").filter({hasText:"Opened your coding agent in VS Code with 1 fix"}).waitFor();
+        assert.equal(await page.evaluate(()=>window.copiedBrief),"","nothing is copied when the agent opens by itself");
+        assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/touchup\/SKILL\.md Use the attached TouchUp skill to process my saved Pinpoint batch [a-f0-9-]{36}\./);
+        if (world.id === "duet") await page.locator('[data-action="return"]').click();
+      }
+    }
+  }
+  assert.deepEqual(layoutFailures,[]);
+  const stored = await page.evaluate(()=>window.stored.appearance);
+  const reopened = await popupPage(t,true,"popup.html",{appearance:stored});
+  const lastWorld = designWorlds.at(-1);
+  assert.equal(await reopened.locator(".p").getAttribute("data-world"),lastWorld.id);
+  assert.equal(await reopened.locator("html").evaluate(root=>getComputedStyle(root).getPropertyValue("--bg")),lastWorld.themes.at(-1).bg);
+  await page.route("**/api/feedback?count=1",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({count:9999999})}));
+  for (const world of designWorlds) for (let layout=0;layout<world.layouts.length;layout++) {
+    await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:world.id,layout,palette:0});
+    assert.equal(await page.locator('[data-action="queue"]').first().getAttribute("aria-label"),"Queue (9999999 fixes)");
+    assert.equal(await page.locator(".p").evaluate(root=>root.scrollWidth<=root.clientWidth+1),true,`${world.name}/${layout} retains a bounded layout for large batches`);
+    assert.equal(await page.locator('[data-action="queue"]').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true,`${world.name}/${layout} retains an unclipped counter`);
+    await page.setViewportSize({width:world.layouts[layout].w,height:600});
+    await page.locator("#connection-indicator").hover();
+    assert.equal(await page.locator("#connection-help").evaluate(tip=>{
+      const bounds=document.querySelector(".p").getBoundingClientRect();
+      const box=tip.getBoundingClientRect();
+      return box.width>0&&box.left>=bounds.left-1&&box.right<=bounds.right+1&&box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1;
+    }),true,`${world.name}/${layout} keeps connection help inside its actual popup width`);
+    await page.mouse.move(0,599);
+  }
+});
+
+test("the pink and green finalists match the reference grid, retain rounded controls, and handle real workflow states", async (t) => {
+  await fetch(`${baseUrl}/api/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:{url:"https://example.test"},element:{selector:"#hero"},comment:"A real handoff fixture."})});
+  const page=await popupPage(t,true,"popup.html",{appearance:curatedDefault});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  let count=5;
+  await page.route("**/api/feedback?count=1",route=>route.fulfill({json:{count}}));
+  await page.evaluate(()=>{
+    designContext.host="a-very-long-project-name.preview.example.test";
+    designContext.pageTitle="Your active project";
+  });
+  let referenceGeometry;
+  for (const world of mainWorlds) for (let palette=0;palette<world.themes.length;palette++) {
+    await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:world.id,layout:0,palette});
+    for (count of [0,1,5,9999999]) {
+      await page.evaluate(()=>refreshCount());
+      assert.equal(await page.locator(".reference-count").getAttribute("aria-label"),`Queue (${count} fixes)`);
+      assert.equal(await page.locator(".reference-count strong").textContent(),count>99?"99+":String(count).padStart(2,"0"));
+      assert.equal(await page.locator(".reference-send").isDisabled(),count===0);
+      assert.equal(await page.locator(".reference-host").textContent(),"a-very-long-project-name.preview.example.test");
+      const geometry=await page.locator(".reference-popup").evaluate(root=>{
+        const bounds=root.getBoundingClientRect();
+        const box=selector=>{const b=root.querySelector(selector).getBoundingClientRect();return {x:b.x-bounds.x,y:b.y-bounds.y,w:b.width,h:b.height};};
+        const count=box(".reference-count"),context=box(".reference-context"),pin=box(".reference-pin"),send=box(".reference-send"),gear=box('[data-action="settings"]');
+        return {width:bounds.width,height:bounds.height,radius:parseFloat(getComputedStyle(root).borderRadius),count,context,pin,send,gear,
+          buttonRadii:[...root.querySelectorAll(".cta")].map(button=>parseFloat(getComputedStyle(button).borderRadius)),
+          overflow:root.scrollWidth>root.clientWidth||root.scrollHeight>root.clientHeight,
+          clipped:[...root.querySelectorAll("button")].some(button=>button.scrollWidth>button.clientWidth+1)};
+      });
+      assert.equal(geometry.width,380);
+      assert.equal(geometry.height,234);
+      assert.equal(geometry.radius,24);
+      assert(geometry.buttonRadii.every(radius=>radius>=8));
+      assert.equal(geometry.overflow,false,`${world.name}/${palette}/${count} has no overflow`);
+      assert.equal(geometry.clipped,false,`${world.name}/${palette}/${count} has no clipped labels`);
+      assert(geometry.context.x>=geometry.count.x+geometry.count.w);
+      assert(Math.abs(geometry.send.y-geometry.pin.y)<1);
+      assert(geometry.pin.y>=geometry.count.y+geometry.count.h+20);
+      assert.equal(geometry.gear.w,geometry.gear.h);
+      const comparable=[geometry.count,geometry.context,geometry.pin,geometry.send,geometry.gear];
+      if (!referenceGeometry) referenceGeometry=comparable;
+      assert.deepEqual(comparable,referenceGeometry,`${world.name}/${palette} uses exactly the same reference grid`);
+    }
+    count=6;
+    await page.evaluate(()=>refreshCount());
+    assert.equal(await page.locator(".reference-count strong").getAttribute("class"),"count-changed");
+    const tabsBefore=await page.evaluate(()=>window.openedTabs.length);
+    await page.locator(".reference-count").click();
+    await page.waitForFunction(before=>window.openedTabs.length===before+1,tabsBefore);
+    const pinsBefore=await page.evaluate(()=>window.calls.executeScript);
+    await page.getByRole("button",{name:"Add Pin",exact:true}).click();
+    await page.waitForFunction(before=>window.calls.executeScript===before+1,pinsBefore);
+    const chatsBefore=(await chatCalls()).length;
+    await page.locator(".reference-send").click();
+    await page.locator("#message").filter({hasText:"Opened your coding agent in VS Code"}).waitFor();
+    assert.equal((await chatCalls()).length,chatsBefore+1);
+  }
+  assert.equal(await page.evaluate(()=>window.feedbackRequests.some(url=>new URL(url).search==="")),false,"neither compact theme reads full saved feedback");
+  let releaseCount;
+  const countRequested=new Promise(resolve=>{releaseCount=resolve;});
+  await page.route("**/api/feedback?count=1",route=>releaseCount(route));
+  const refreshing=page.evaluate(()=>refreshCount());
+  const heldCount=await countRequested;
+  try {
+    assert.equal(await page.locator("#connection-status").textContent(),"Checking…");
+    assert.equal(await page.locator(".reference-count strong").textContent(),"?");
+    assert.equal(await page.locator(".reference-send").isDisabled(),true);
+  } finally {
+    await heldCount.fulfill({json:{count:5}});
+    await refreshing;
+  }
+  await page.route("**/api/feedback?health=1",route=>route.abort());
+  await page.evaluate(()=>refreshCount());
+  assert.equal(await page.locator("#connection-status").textContent(),"Agent Offline");
+  assert.equal(await page.locator(".reference-count strong").textContent(),"?");
+  assert.equal(await page.locator(".reference-send").isDisabled(),true);
+  await page.locator("#connection-indicator").hover();
+  await page.locator("#connection-help").waitFor({state:"visible"});
+  const helpBounds=await page.locator("#connection-help").boundingBox();
+  assert(helpBounds.y>=0&&helpBounds.y+helpBounds.height<=234,"offline recovery advice fits inside the compact popup");
+});
+
+test("finalist micro animations respond to pointer and keyboard gestures without animating reduced-motion users", async (t) => {
+  const page=await popupPage(t,true,"popup.html",{appearance:curatedDefault});
+  await page.route("**/api/feedback?count=1",route=>route.fulfill({json:{count:5}}));
+  for (const reducedMotion of ["no-preference","reduce"]) {
+    await page.emulateMedia({reducedMotion});
+    for (const appearance of mainAppearances) {
+      await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},appearance);
+      for (const selector of [".reference-pin",".reference-send",".reference-count",".reference-header .icon-btn"]) {
+        const button=page.locator(selector);
+        await button.focus();
+        await button.hover();
+        const result=await page.locator(".reference-popup").evaluate(root=>({
+          count:root.getAnimations({subtree:true}).length,
+          infinite:root.getAnimations({subtree:true}).some(animation=>animation.effect.getTiming().iterations===Infinity),
+          transitions:[...root.querySelectorAll("button")].some(button=>getComputedStyle(button).transitionDuration.split(",").some(duration=>parseFloat(duration)>0)),
+        }));
+        assert.equal(result.infinite,false);
+        if (reducedMotion==="reduce") {
+          assert.equal(result.count,0,`${appearance.design}/${selector} respects reduced motion`);
+          assert.equal(result.transitions,false);
+        } else assert(result.count>0,`${appearance.design}/${selector} acknowledges the gesture`);
+        await page.mouse.move(0,599);
+        await button.blur();
+      }
+    }
+  }
+});
+
+test("the live design playground picks real elements and saves separate fixes in every direction", async (t) => {
+  const page=await newPage(t);
+  await page.addInitScript(()=>{
+    const attach=Element.prototype.attachShadow;
+    Element.prototype.attachShadow=function(options){
+      const root=attach.call(this,options);
+      if(this.id==="__touchup-capture-host")window.captureShadow=root;
+      return root;
+    };
+  });
+  await page.goto(`${baseUrl}/design`);
+  const popup=page.frameLocator("#popup");
+  const settings=page.frameLocator("#settings");
+  assert.equal(await page.locator("#curated-worlds button").count(),2);
+  assert.equal(await page.locator("#design-archive").evaluate(details=>details.open),false);
+  for(const [index,world]of designWorlds.entries()){
+    if (!mainWorlds.some(main=>main.id===world.id)) await page.locator("#design-archive").evaluate(details=>details.open=true);
+    await page.locator(`.world-picker [data-design="${world.id}"]`).click();
+    await popup.locator(`.p[data-world="${world.id}"]`).waitFor();
+    await settings.locator('input[name="design-palette"][value="2"]').check();
+    await popup.locator('[data-action="pin"]').first().click();
+    await page.locator(".stage-content.selecting").waitFor();
+    const canvas=page.frames().find(frame=>frame.url().endsWith("/canvas.html"));
+    await canvas.locator("#create-project").click();
+    await canvas.waitForFunction(()=>window.captureShadow&&!window.captureShadow.querySelector(".panel").hidden);
+    await canvas.waitForFunction(accent=>window.captureShadow.querySelector(".panel").style.getPropertyValue("--accent")===accent,world.themes[2].accent);
+    const textarea=(await canvas.evaluateHandle(()=>window.captureShadow.querySelector("textarea"))).asElement();
+    await textarea.fill(`${world.name}: Give this real element more breathing room.`);
+    const save=(await canvas.evaluateHandle(()=>window.captureShadow.querySelector(".save"))).asElement();
+    await save.click();
+    await canvas.locator("#__touchup-capture-host").waitFor({state:"detached"});
+    await popup.locator("#queue-label").filter({hasText:`${index+1} ${index?"Fixes":"Fix"}`}).waitFor({state:"attached"});
+    const result=await(await fetch(`${baseUrl}/api/feedback`)).json();
+    assert.equal(result.items.length,index+1);
+    assert(result.items.some(item=>item.content.includes(`${world.name}: Give this real element`)));
+  }
+  assert.equal((await(await fetch(`${baseUrl}/api/appearance`)).json()).design,designWorlds.at(-1).id);
+  const invalid=await fetch(`${baseUrl}/api/appearance`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({design:"quiet",layout:99,palette:0})});
+  assert.equal(invalid.status,400);
+});
+
+test("pin-inspired micro interactions respond to gestures and respect reduced motion", async (t) => {
+  const page = await popupPage(t);
+  for (const reducedMotion of ["no-preference","reduce"]) {
+    await page.emulateMedia({reducedMotion});
+    for (const world of designWorlds.filter(world => Number(world.number)>20)) for (let layout = 0; layout < world.layouts.length; layout++) {
+      await page.evaluate(async appearance => {await saveAppearance(appearance); await refreshCount();},{design:world.id,layout,palette:0});
+      const capture = page.locator('[data-action="pin"]');
+      await capture.focus();
+      await capture.hover();
+      const box = await capture.boundingBox();
+      await page.mouse.move(box.x + box.width / 2,box.y + box.height / 2);
+      await page.mouse.down();
+      try {
+        const motion = await page.locator(".p").evaluate(root => {
+          const animations = root.getAnimations({subtree:true});
+          return {
+            active:animations.length,
+            infinite:animations.some(animation => animation.effect.getTiming().iterations === Infinity),
+            transitions:[...root.querySelectorAll(".pin-capture,.pin-count,.pin-send")].some(element => getComputedStyle(element).transitionDuration.split(",").some(duration => parseFloat(duration)>0)),
+          };
+        });
+        if (reducedMotion === "reduce") {
+          assert.equal(motion.active,0,`${world.name}/${layout}: no reduced-motion animations`);
+          assert.equal(motion.transitions,false,`${world.name}/${layout}: no reduced-motion transitions`);
+        } else {
+          assert(motion.active>0,`${world.name}/${layout}: a pin gesture receives visual feedback`);
+          assert.equal(motion.infinite,false,`${world.name}/${layout}: no endless decorative motion`);
+        }
+      } finally {
+        // Release outside the button so checking a press never starts the picker.
+        await page.mouse.move(0,599);
+        await page.mouse.up();
+      }
+    }
+  }
+});
+
+test("two main themes lead the earlier studies; retired choices migrate persistently and new users start with Vector", async (t) => {
+  const expected = [...mainWorlds,...designWorlds.filter(world=>!mainWorlds.includes(world))].map(world => world.id);
+  const page = await popupPage(t,true,"popup.html",{appearance:{design:"tack",layout:1,palette:2}});
+  await page.locator('.p[data-world="vector"]').waitFor();
+  assert.deepEqual(await page.locator("#design-choice option").evaluateAll(options=>options.map(option=>option.value)),expected);
+  assert.deepEqual(await page.evaluate(()=>window.stored.appearance),curatedDefault);
+  await page.locator("[data-appearance-status]").filter({hasText:"previous design was retired"}).waitFor({state:"attached"});
+  const fresh = await popupPage(t,true,"popup.html",{});
+  await fresh.locator('.p[data-world="vector"]').waitFor();
+  await writeFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),JSON.stringify({design:"pebble",layout:2,palette:3}));
+  const response = await fetch(`${baseUrl}/api/appearance`);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),curatedDefault);
+  assert.deepEqual(JSON.parse(await readFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),"utf8")),curatedDefault);
+  const removed = await fetch(`${baseUrl}/api/appearance`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({design:"tack",layout:0,palette:0})});
+  assert.equal(removed.status,400);
+  const capture = await capturePage(t,{screenshot:false,appearance:{design:"pebble",layout:2,palette:3}});
+  await capture.locator("#submit").click();
+  await capture.waitForFunction(()=>window.captureShadow.querySelector(".panel").dataset.design==="vector");
+  assert.equal(await (await captureControl(capture,".panel")).evaluate(panel=>panel.style.getPropertyValue("--accent")),mainWorlds[0].themes[0].accent);
+  const previous = await popupPage(t,true,"popup.html",{appearance:{design:"relay",layout:2,palette:2}});
+  await previous.locator(".reference-popup").waitFor();
+  assert.deepEqual(await previous.evaluate(()=>window.stored.appearance),{design:"relay",layout:0,palette:2});
+  await writeFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),JSON.stringify({design:"vector",layout:1,palette:2}));
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/appearance`)).json(),{design:"vector",layout:0,palette:2});
+});
+
+test("twenty logo concepts preview in all modes with valid downloadable vector wordmarks and icons", async (t) => {
+  const page = await newPage(t);
+  await page.goto(`${baseUrl}/logos`);
+  assert.equal(await page.locator("article.concept").count(),20);
+  assert.equal(await page.locator(".concept h2").evaluateAll(headings=>new Set(headings.map(heading=>heading.textContent)).size),20);
+  for (const [mode,name] of [["dark","Dark"],["light","Bright"],["mono","Monochrome"]]) {
+    await page.getByRole("button",{name,exact:true}).click();
+    assert.equal(await page.locator("html").getAttribute("data-mode"),mode);
+    const issues = await page.locator(".concept").evaluateAll(async cards=>{
+      const failures=[];
+      for (const card of cards) for (const image of card.querySelectorAll("img")) {
+        image.loading="eager";
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight) failures.push(image.src);
+      }
+      return failures;
+    });
+    assert.deepEqual(issues,[]);
+    for (const link of await page.locator("a[data-download]").all()) {
+      const response = await fetch(await link.getAttribute("href").then(href=>new URL(href,baseUrl)));
+      assert.equal(response.status,200);
+      assert.match(response.headers.get("content-disposition"),/attachment; filename="Pinpoint-/);
+      assert.match(response.headers.get("content-type"),/image\/svg\+xml/);
+      const svg = await response.text();
+      assert(!/<(?:text|image|script|foreignObject)\b/.test(svg),"downloadable logos are self-contained vector paths, not fonts or raster images");
+      assert(svg.includes("<title>Pinpoint"));
+      assert(svg.includes('viewBox="0 0'));
+      assert((await link.getAttribute("href")).includes(`mode=${mode}`));
+    }
+  }
+  for (const width of [375,820,1440]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${width}px gallery has no horizontal overflow`);
+  }
+  assert.equal((await fetch(`${baseUrl}/logos/not-a-logo.svg`)).status,404);
+  assert.equal((await fetch(`${baseUrl}/logos/needle-p.svg?mode=bad`)).status,400);
+});
+
+test("Quiet commands filter, explain empty results, navigate by keyboard, and activate real actions", async (t) => {
+  const page=await popupPage(t,true,"popup.html",{appearance:{design:"quiet",layout:0,palette:0}});
+  const search=page.getByRole("searchbox",{name:"Find an action"});
+  await search.fill("not an action");
+  await page.getByText("No matching actions. Try Pin, Queue, or Send.").waitFor();
+  await search.press("Escape");
+  assert.equal(await search.inputValue(),"");
+  assert.equal(await page.locator(".command-row:visible").count(),3);
+  await search.press("ArrowDown");
+  assert.equal(await page.locator('[data-action="pin"]').evaluate(button=>button===document.activeElement),true);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator('[data-action="queue"]').evaluate(button=>button===document.activeElement),true);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>window.openedTabs.length===1);
+  await search.fill("Open Queue");
+  await search.press("Enter");
+  await page.waitForFunction(()=>window.openedTabs.length===2);
+});
 
 test("selection suppresses page gestures and native navigation; cancelling restores normal clicks", async (t) => {
   for (const selector of ["#submit", "#link"]) {
@@ -223,11 +601,97 @@ test("selection suppresses page gestures and native navigation; cancelling resto
   }
 });
 
-test("a fix can carry a type and an element screenshot, and the Inbox shows both", async (t) => {
+test("the capture form sits beside the selection, stays on screen, and keeps a non-interactive 25% highlight", async (t) => {
+  const scenarios = [
+    { side: "right", width: 1100, height: 900, x: 120, y: 220, w: 160, h: 48 },
+    { side: "left", width: 1100, height: 900, x: 900, y: 220, w: 160, h: 48 },
+    { side: "below", width: 500, height: 900, x: 80, y: 100, w: 340, h: 48 },
+    { side: "above", width: 500, height: 900, x: 80, y: 750, w: 340, h: 48 },
+    { side: "cramped", width: 320, height: 300, x: 270, y: 250, w: 40, h: 24 },
+    { side: "oversized", width: 1100, height: 900, x: 0, y: 0, w: 1100, h: 1100 },
+  ];
+  for (const scenario of scenarios) {
+    const page = await capturePage(t, { screenshot: false });
+    await page.setViewportSize({ width: scenario.width, height: scenario.height });
+    await page.evaluate(({ x, y, w, h }) => {
+      document.body.style.margin = "0";
+      document.querySelector("#big").style.width = "100%";
+      document.querySelector("#submit").style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    }, scenario);
+    await page.locator("#submit").click({ position: { x: 10, y: 10 } });
+    await (await captureControl(page, "textarea")).waitForElementState("visible");
+    const { target, panel, outline, color, pointerEvents } = await page.evaluate(() => {
+      const outline = window.captureShadow.querySelector(".outline");
+      return {
+        target: document.querySelector("#submit").getBoundingClientRect().toJSON(),
+        panel: window.captureShadow.querySelector(".panel").getBoundingClientRect().toJSON(),
+        outline: outline.getBoundingClientRect().toJSON(),
+        color: getComputedStyle(outline).backgroundColor,
+        pointerEvents: getComputedStyle(outline).pointerEvents,
+      };
+    });
+    assert(panel.x >= 15 && panel.y >= 15, `${scenario.side}: respects the top/left viewport margin`);
+    assert(panel.right <= scenario.width - 15 && panel.bottom <= scenario.height - 15, `${scenario.side}: the entire form is inside the viewport`);
+    for (const key of ["x", "y", "width", "height"]) assert(Math.abs(outline[key] - target[key]) < 1, `${scenario.side}: highlight tracks ${key}`);
+    assert.equal(color, "rgba(247, 8, 152, 0.25)");
+    assert.equal(pointerEvents, "none", "the highlight never blocks page interaction");
+    if (scenario.side === "right") assert(Math.abs(panel.left - target.right - 12) < 1);
+    if (scenario.side === "left") assert(Math.abs(target.left - panel.right - 12) < 1);
+    if (scenario.side === "below") assert(Math.abs(panel.top - target.bottom - 12) < 1);
+    if (scenario.side === "above") assert(Math.abs(target.top - panel.bottom - 12) < 1);
+    if (scenario.side === "cramped") {
+      const save = await captureControl(page, ".save");
+      await save.scrollIntoViewIfNeeded();
+      assert.equal(await save.isVisible(), true, "short viewports scroll within the form to reach its actions");
+    }
+    await page.keyboard.press("Escape");
+    await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+  }
+});
+
+test("the selected highlight and form follow nested scrolling, page scrolling, resizing, and form growth", async (t) => {
+  const page = await capturePage(t, { screenshot: false });
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.evaluate(() => {
+    document.body.style.height = "2000px";
+    const scroller = document.querySelector("#big");
+    scroller.style.cssText = "position:absolute;left:100px;top:80px;width:240px;height:520px;overflow:auto";
+    const content = document.createElement("div");
+    content.style.cssText = "position:relative;height:1300px";
+    const target = document.querySelector("#submit");
+    target.style.cssText = "position:absolute;left:20px;top:300px;width:120px;height:48px";
+    content.append(target);
+    scroller.replaceChildren(content);
+  });
+  await page.locator("#submit").click();
+  await (await captureControl(page, "textarea")).fill("Keep this draft while moving around.");
+  for (const change of ["nested-scroll", "page-scroll", "resize", "form-growth"]) {
+    if (change === "nested-scroll") await page.locator("#big").evaluate((scroller) => { scroller.scrollTop = 80; });
+    if (change === "page-scroll") await page.evaluate(() => window.scrollTo(0, 50));
+    if (change === "resize") await page.setViewportSize({ width: 600, height: 500 });
+    if (change === "form-growth") await (await captureControl(page, "textarea")).evaluate((note) => { note.style.height = "600px"; });
+    await page.waitForFunction(() => {
+      const target = document.querySelector("#submit").getBoundingClientRect();
+      const outline = window.captureShadow.querySelector(".outline").getBoundingClientRect();
+      const panel = window.captureShadow.querySelector(".panel").getBoundingClientRect();
+      return Math.abs(outline.y - target.y) < 1 && Math.abs(outline.x - target.x) < 1
+        && panel.x >= 15 && panel.y >= 15 && panel.right <= innerWidth - 15 && panel.bottom <= innerHeight - 15;
+    });
+    assert.equal(await (await captureControl(page, "textarea")).inputValue(), "Keep this draft while moving around.", `${change} preserves the draft`);
+  }
+  await page.mouse.move(580, 10);
+  assert.equal(await page.evaluate(() => window.captureShadow.querySelector(".outline").getBoundingClientRect().x), await page.locator("#submit").evaluate((button) => button.getBoundingClientRect().x), "hovering elsewhere cannot change the active highlight");
+  await page.keyboard.press("Escape");
+  await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+});
+
+test("a fix can carry a type and an element screenshot, and the Queue shows both", async (t) => {
   const page = await capturePage(t, { autoOpenInbox: true });
   await page.locator("#submit").click();
   const note = await captureControl(page, "textarea");
   await note.waitForElementState("visible");
+  assert.deepEqual(await page.evaluate(() => window.captureOverlayState), { outline: "none", panelHidden: true }, "screenshots are captured before the form or translucent highlight appears");
   const select = await captureControl(page, "#feedback-category");
   assert.equal(await page.evaluate(() => window.captureShadow.querySelectorAll(".category").length), 0, "categories are a dropdown, not cards");
   const options = await page.evaluate(() => [...window.captureShadow.querySelectorAll("#feedback-category option")].map((option) => option.textContent));
@@ -251,34 +715,151 @@ test("a fix can carry a type and an element screenshot, and the Inbox shows both
   await shot.waitFor();
   await inboxPage.waitForFunction(() => document.querySelector(".fix-shot")?.complete && document.querySelector(".fix-shot").naturalWidth > 0);
   assert.match(await inboxPage.locator(".feedback-item pre").textContent(), /Type: Layout/);
-  assert.equal(await shot.evaluate((image) => image.style.width === `${image.naturalWidth / 2}px`), true, "screenshots are shown at a fixed scale");
-
-  // A small element and a large one get an outline of the same width.
-  const widthOf = async (file) => page.evaluate(async (base64) => {
-    const image = new Image();
-    await new Promise((resolve) => { image.onload = resolve; image.src = `data:image/png;base64,${base64}`; });
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d");
-    context.drawImage(image, 0, 0);
-    const row = context.getImageData(0, Math.floor(canvas.height / 2), canvas.width, 1).data;
-    const lime = (x) => row[x * 4] > 150 && row[x * 4 + 1] > 200 && row[x * 4 + 2] < 150;
-    let start = 0;
-    while (start < canvas.width && !lime(start)) start += 1;
-    let end = start;
-    while (end < canvas.width && lime(end)) end += 1;
-    return end - start;
-  }, (await readFile(join(inbox, file))).toString("base64"));
-  const smallWidth = await widthOf(noteName.replace(/\.md$/, ".png"));
+  const smallBox=await shot.boundingBox();
+  assert(smallBox.width<=420&&smallBox.height<=240,"screenshots are bounded thumbnails");
+  assert.equal(await inboxPage.locator(".screenshot-selection rect").getAttribute("vector-effect"),"non-scaling-stroke");
+  const smallWidth=await inboxPage.locator(".screenshot-selection rect").evaluate(rect=>getComputedStyle(rect).strokeWidth);
   await page.addScriptTag({ path: fileURLToPath(new URL("../../extension/content.js", import.meta.url)) });
   await page.locator("#big").click();
   await (await captureControl(page, "textarea")).fill("Make it smaller");
   await (await captureControl(page, ".save")).click();
   await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
-  const bigName = (await readdir(inbox)).filter((name) => name.endsWith(".png") && name !== noteName.replace(/\.md$/, ".png"))[0];
-  const bigWidth = await widthOf(bigName);
-  assert(smallWidth >= 5 && Math.abs(smallWidth - bigWidth) <= 1, `outline widths match (${smallWidth}px and ${bigWidth}px)`);
+  await inboxPage.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await inboxPage.locator(".screenshot-selection rect").nth(1).waitFor({state:"attached"});
+  const widths=await inboxPage.locator(".screenshot-selection rect").evaluateAll(rects=>rects.map(rect=>getComputedStyle(rect).strokeWidth));
+  assert(widths.every(width=>width===smallWidth),"small and large captures have the same screen-space outline width");
+});
+
+test("Queue screenshot previews are bounded and their selection outlines follow every finalist palette",async(t)=>{
+  const page=await newPage(t);
+  const images=await page.evaluate(()=>{
+    return [[1600,1000],[800,1800]].map(([width,height])=>{
+      const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+      const context=canvas.getContext("2d");context.fillStyle="#336699";context.fillRect(0,0,width,height);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+  });
+  const names=[];
+  for(const [index,image]of images.entries()) {
+    const saved=await fetch(`${baseUrl}/api/feedback`,{method:"POST",body:JSON.stringify({page:{url:"https://example.test"},element:{selector:`#target-${index}`},comment:`Resize screenshot fixture ${index}`})});
+    const {name}=await saved.json();names.push(name);
+    const response=await fetch(`${baseUrl}/api/screenshot?name=${encodeURIComponent(name)}`,{method:"PUT",headers:{"Content-Type":"image/png","X-Pinpoint-Selection":JSON.stringify({x:.1,y:.15,width:.7,height:.65})},body:Buffer.from(image,"base64")});
+    assert.equal(response.status,200);
+  }
+  const original=await readFile(join(projectRoot,"TouchUp",names[0].replace(/\.md$/, ".png")));
+  await page.goto(baseUrl);
+  for(const world of mainWorlds)for(let palette=0;palette<world.themes.length;palette++) {
+    await fetch(`${baseUrl}/api/appearance`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({design:world.id,layout:0,palette})});
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    const accent=world.themes[palette].accent;
+    await page.waitForFunction(accent=>getComputedStyle(document.documentElement).getPropertyValue("--accent-fill")===accent,accent);
+    if(world.id==="relay")assert.match(await page.locator("body").evaluate(body=>getComputedStyle(body).fontFamily),/mono/i,"the green Queue uses the extension's monospace typography");
+    for(const width of [320,620,1100]) {
+      await page.setViewportSize({width,height:900});
+      await page.locator("#feedback-list .fix-shot").evaluateAll(async images=>{for(const image of images){image.loading="eager";await image.decode();}});
+      const previews=await page.locator("#feedback-list .fix-shot-frame").evaluateAll(frames=>frames.map(frame=>{
+        const image=frame.querySelector("img"),rect=frame.querySelector("rect"),svg=frame.querySelector("svg"),box=image.getBoundingClientRect(),overlay=svg.getBoundingClientRect();
+        return {width:box.width,height:box.height,stroke:getComputedStyle(rect).stroke,line:rect.getAttribute("vector-effect"),aligned:Math.abs(box.width-overlay.width)<1&&Math.abs(box.height-overlay.height)<1};
+      }));
+      const rgb=`rgb(${accent.slice(1).match(/../g).map(value=>parseInt(value,16)).join(", ")})`;
+      for(const preview of previews) {
+        assert(preview.width<=420&&preview.height<=240,`${world.id}/${palette}/${width}: bounded screenshot`);
+        assert.equal(preview.stroke,rgb);
+        assert.equal(preview.line,"non-scaling-stroke");
+        assert.equal(preview.aligned,true,"the selection layer scales with image pixels");
+      }
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      const [history,send]=await Promise.all([page.locator("#history-link").boundingBox(),page.locator("#copy-brief").boundingBox()]);
+      assert(history.x+history.width<=send.x+1,"History remains next to the submission action");
+    }
+  }
+  assert((await readFile(join(projectRoot,"TouchUp",names[0].replace(/\.md$/, ".png")))).equals(original),"changing themes never rewrites captured pixels");
+});
+
+test("History persists submitted batches and requests a single rollback without undoing other fixes",async(t)=>{
+  const page=await newPage(t);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.copiedBrief=text;}}}));
+  const names=[];
+  for(const comment of ["Refine the heading","Refine the button"]) {
+    const response=await fetch(`${baseUrl}/api/feedback`,{method:"POST",body:JSON.stringify({page:{url:"https://example.test"},element:{selector:"#hero"},comment})});
+    names.push((await response.json()).name);
+  }
+  await page.goto(baseUrl);
+  await page.locator(".feedback-item").nth(1).waitFor();
+  await page.locator("#copy-brief").click();
+  await page.locator("#queue-status").filter({hasText:"Opened your coding agent in VS Code with 2 fixes"}).waitFor();
+  const batches=(await(await fetch(`${baseUrl}/api/history`)).json()).batches;
+  assert.equal(batches.length,1);
+  const batch=batches[0];
+  assert.equal(await page.evaluate(()=>window.copiedBrief),undefined,"nothing is copied when the agent opens by itself");
+  assert((await chatCalls()).at(-1).includes(`process my saved Pinpoint batch ${batch.id}`));
+  assert(batch.fixes.every(fix=>fix.state==="submitted"));
+  await page.getByRole("link",{name:"History",exact:true}).click();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"history-title");
+  await page.locator(".history-batch summary").click();
+  assert.equal(await page.locator(".history-fix .rollback-button:enabled").count(),0,"submission is never mislabeled as applied");
+  const history=await import("../../src/lib/history.ts");
+  await mkdir(join(projectRoot,"src"),{recursive:true});
+  for(const [index,name]of names.entries()) {
+    const path=`src/history-fixture-${index}.txt`;
+    await writeFile(join(projectRoot,path),`Before ${index}\n`);
+    await history.beginFix(batch.id,name,[path]);
+    await writeFile(join(projectRoot,path),`After ${index}\n`);
+    await history.completeFix(batch.id,name);
+  }
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await page.locator('.history-state[data-state="applied"]').nth(1).waitFor();
+  await page.getByRole("button",{name:`Request rollback for ${names[0]}`,exact:true}).click();
+  await page.getByRole("dialog",{name:"Request code rollback?",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Keep Changes",exact:true}).click();
+  assert.equal((await history.inspectBatch(batch.id)).fixes.find(fix=>fix.name===names[0]).rollbackRequestedAt,undefined);
+  await page.getByRole("button",{name:`Request rollback for ${names[0]}`,exact:true}).click();
+  await page.getByRole("button",{name:"Ask Agent to Roll Back",exact:true}).click();
+  await page.locator("#history-status").filter({hasText:"Code is only reverted once the agent finishes"}).waitFor();
+  assert((await chatCalls()).at(-1).includes(`roll back fix ${names[0]} from Pinpoint batch ${batch.id}`));
+  assert.equal(await readFile(join(projectRoot,"src/history-fixture-0.txt"),"utf8"),"After 0\n");
+  assert.equal(await readFile(join(projectRoot,"src/history-fixture-1.txt"),"utf8"),"After 1\n");
+  await writeFile(join(projectRoot,"src/history-fixture-0.txt"),"Before 0\n");
+  await history.markReverted(batch.id,names[0]);
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await page.locator('.history-state[data-state="reverted"]').waitFor();
+  assert.equal(await page.locator('.history-state[data-state="applied"]').count(),1);
+  await page.getByRole("button",{name:`Roll back batch ${batch.id}`,exact:true}).click();
+  await page.getByRole("button",{name:"Ask Agent to Roll Back",exact:true}).click();
+  await page.locator("#history-status").filter({hasText:"Opened your coding agent in VS Code to roll back 1 fix"}).waitFor();
+  assert((await chatCalls()).at(-1).includes(`roll back the applied fixes in Pinpoint batch ${batch.id}`));
+  assert.equal((await history.inspectBatch(batch.id)).fixes.find(fix=>fix.name===names[1]).state,"applied");
+  await fetch(`${baseUrl}/api/feedback?all=1`,{method:"DELETE"});
+  await page.reload();
+  await page.locator(".history-batch").waitFor();
+  await page.getByText("No fixes yet",{exact:true}).waitFor();
+  assert.equal(await page.locator("#history-count").textContent(),"1");
+  await page.locator(".history-batch summary").click();
+  assert.equal(await page.locator(".history-fix").count(),2,"removing Queue files never destroys submitted history");
+});
+
+test("when VS Code cannot be opened the saved batch is copied for pasting, and a cross-site page cannot trigger a launch", async (t) => {
+  const page = await newPage(t);
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { window.copiedBrief = text; } } }));
+  const saved = await fetch(`${baseUrl}/api/feedback`, { method: "POST", body: JSON.stringify({ page: { url: "https://example.test" }, element: { selector: "#hero" }, comment: "Fallback fixture" }) });
+  assert.equal(saved.status, 201);
+  await writeFile(codeFail, "");
+  await page.goto(baseUrl);
+  await page.locator(".feedback-item").waitFor();
+  await page.locator("#copy-brief").click();
+  await page.locator("#queue-status").filter({ hasText: "VS Code could not be opened automatically" }).waitFor();
+  const [batch] = (await (await fetch(`${baseUrl}/api/history`)).json()).batches;
+  assert.equal(await page.evaluate(() => window.copiedBrief), handoffText(`/TouchUp batch ${batch.id}`));
+  assert.equal(batch.fixes.length, 1, "the batch is saved even though the editor did not open");
+  await rm(codeFail, { force: true });
+  await rm(codeLog, { force: true });
+  for (const origin of ["https://evil.example", "http://127.0.0.1:9", "null"]) {
+    const response = await fetch(`${baseUrl}/api/handoff`, { method: "POST", headers: { Origin: origin, "Content-Type": "text/plain" }, body: JSON.stringify({ action: "submit" }) });
+    assert.equal(response.status, 403, origin);
+    assert.equal((await fetch(`${baseUrl}/api/history`, { method: "POST", headers: { Origin: origin }, body: JSON.stringify({ action: "submit" }) })).status, 403, origin);
+  }
+  assert.deepEqual(await codeCalls(), [], "a request from another site never reaches VS Code");
 });
 
 test("save failures retain the description and allow a retry that saves one complete report", async (t) => {
@@ -324,22 +905,21 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   await page.goto(baseUrl);
   await page.getByText("No fixes yet", { exact: true }).waitFor();
   assert.equal(await page.locator("#item-count").textContent(), "(0 Fixes)");
-  assert.equal(await page.title(), "TouchUp | Inbox");
-  assert.equal(await page.locator("#copy-brief").textContent(), "Send to Agent");
-  assert(parseFloat(await page.locator("#copy-brief").evaluate((button) => getComputedStyle(button).fontSize)) >= 16);
-  assert.equal(await page.locator(".empty-state > span:last-child").textContent(), "Use TouchUp to select an element and describe the fix.");
+  assert.equal(await page.title(), "Pinpoint | Queue");
+  assert.equal(await page.locator("#copy-brief").textContent(), "Send Queue To Agent");
+  assert.equal(await page.locator(".empty-state > span:last-child").textContent(), "Use Pinpoint to select an element and describe the fix.");
   const logo = page.locator(".brand-logo");
-  assert.equal(await logo.getAttribute("alt"), "TouchUp");
+  assert.equal(await logo.getAttribute("alt"), "Pinpoint");
   assert.equal(await page.locator(".brandline source").count(), 0);
-  assert.equal(await logo.evaluate((image) => Math.round(image.getBoundingClientRect().width)), 220);
+  assert.equal(await logo.evaluate((image) => Math.round(image.getBoundingClientRect().width)), 144);
   assert.equal(await page.locator("#page-title").evaluate((heading) => getComputedStyle(heading).fontWeight), "500");
   assert.equal(await logo.evaluate((image) => image.complete && image.naturalWidth > 0), true);
   assert.equal(await page.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor), "rgba(0, 0, 0, 0)");
   assert.equal(await page.locator(".empty-state").evaluate((card) => getComputedStyle(card).backdropFilter), "none");
-  assert.equal(await page.locator(".storage-note").evaluate((footer) => getComputedStyle(footer).color), "rgb(167, 175, 160)");
+  assert.equal(await page.locator(".storage-note").evaluate((footer) => getComputedStyle(footer).color), "rgb(182, 170, 184)");
   assert.equal(await page.locator(".storage-note").evaluate((footer) => getComputedStyle(footer).borderTopWidth + getComputedStyle(footer).backgroundColor), "0pxrgba(0, 0, 0, 0)");
-  assert.equal(await page.locator(".storage-note .folder-link").evaluate((code) => getComputedStyle(code).color), "rgb(196, 247, 108)");
-  assert.equal(await page.locator("#copy-brief svg.send-icon").count(), 1, "Send to Agent has a send icon");
+  assert.equal(await page.locator(".storage-note .folder-link").evaluate((code) => getComputedStyle(code).color), "rgb(255, 116, 199)");
+  assert.equal(await page.locator("#copy-brief .send-icon path").getAttribute("d"),"M5 19 19 5M6 5h13v13","Queue uses the popup's handoff icon");
   assert.equal(await page.locator(".storage-note").textContent(), "All reported fixes are locally stored here inside your project folder");
   const [countBox, sendBox] = await Promise.all([page.locator("#item-count").boundingBox(), page.locator("#copy-brief").boundingBox()]);
   const [logoBox, dividerBox, titleBox, mastheadBox, firstCardBox] = await Promise.all([
@@ -355,18 +935,18 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   assert(countBox.y < mastheadBox.y + mastheadBox.height && sendBox.y < mastheadBox.y + mastheadBox.height);
   const [headingBox] = await Promise.all([page.locator("#page-title").boundingBox()]);
   assert(countBox.x > headingBox.x + headingBox.width - 1, "the count follows the Inbox title");
-  assert(Math.abs((sendBox.y + sendBox.height / 2) - (logoBox.y + logoBox.height / 2)) <= 12, "Send to Agent is vertically centred in the header");
-  assert(Math.abs((sendBox.x + sendBox.width) - (mastheadBox.x + mastheadBox.width - 42)) <= 1, "Send to Agent is right-aligned in the header");
+  const identityBox=await page.locator(".brand-identity").boundingBox();
+  assert(Math.abs((sendBox.y+sendBox.height/2)-(identityBox.y+identityBox.height/2))<=1,"submission actions align with the complete wordmark/tagline block");
+  assert(Math.abs((sendBox.x + sendBox.width) - (mastheadBox.x + mastheadBox.width - 25)) <= 1, "Send to Agent is right-aligned in the rounded header");
   assert(logoBox.x < dividerBox.x && dividerBox.x < titleBox.x);
-  assert.equal(await page.locator(".brand-divider").evaluate((line) => getComputedStyle(line).backgroundColor), "rgb(57, 67, 50)");
-  assert.equal(await page.locator(".brand-logo").evaluate((image) => getComputedStyle(image).top), "0px");
+  assert.equal(await page.locator(".brand-divider").evaluate((line) => getComputedStyle(line).backgroundColor), "rgb(68, 56, 72)");
   // The status line is shown only after the folder link is used, so measure before clicking it.
   const folderRequests = [];
   await page.route("**/api/open-folder", (route) => {
     folderRequests.push(route.request().method());
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ path: "/projects/x/TouchUp" }) });
   });
-  await page.getByRole("button", { name: "Open the Inbox folder", exact: true }).click();
+  await page.getByRole("button", { name: "Open the Queue folder", exact: true }).click();
   await page.getByText("Opened /projects/x/TouchUp", { exact: true }).waitFor();
   assert.deepEqual(folderRequests, ["POST"]);
   assert.equal(await page.locator("#copy-brief").evaluate((button) => button.parentElement?.classList.contains("header-actions")), true, "Send to Agent sits in the header");
@@ -393,8 +973,7 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   assert(secondLine.y - (firstLine.y + firstLine.height) >= 12, "Target and Fix have room between them");
   assert(Number(await page.locator(".item-number").evaluate((number) => getComputedStyle(number).fontWeight)) >= 700);
   assert.equal(await page.locator(".item-title").textContent(), `Fix 1:${name}`);
-  assert(Number(await page.locator(".item-heading code").evaluate((name) => getComputedStyle(name).fontWeight)) >= 700);
-  assert.equal(await page.locator(".fix-detail").evaluate((detail) => getComputedStyle(detail).color), "rgb(196, 247, 108)");
+  assert.equal(await page.locator(".fix-detail strong").evaluate((detail) => getComputedStyle(detail).color), "rgb(255, 116, 199)");
   assert.equal(await page.locator("#item-count").textContent(), "(1 Fix)");
   const secondResponse = await fetch(`${baseUrl}/api/feedback`, {
     method: "POST",
@@ -429,8 +1008,8 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   assert.equal(await page.locator(".feedback-item pre").textContent(), "Target: #checkout\nType: Media\nFix: Edited fix");
   assert.equal(await readFile(join(projectRoot, "TouchUp", name), "utf8"), "**Target:** #checkout\n**Type:** Media\n**Fix:** Edited fix\n");
   await page.locator("#copy-brief").click();
-  await page.getByText("/TouchUp command copied.", { exact: false }).waitFor();
-  assert.equal(await page.evaluate(() => window.copiedBrief), "/TouchUp");
+  await page.getByText("Opened your coding agent in VS Code with 1 fix. Nothing to paste.", { exact: false }).waitFor();
+  assert.equal(await page.evaluate(() => window.copiedBrief), "", "the request is not copied when the agent opens automatically");
   const [clearBox, fixAllBox] = await Promise.all([
     page.locator("#clear-inbox").boundingBox(),
     page.locator("#copy-brief").boundingBox(),
@@ -446,12 +1025,12 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   await assert.rejects(stat(join(projectRoot, "TouchUp", name)), { code: "ENOENT" });
 });
 
-test("the Inbox page follows the theme chosen in the extension", async (t) => {
+test("the Queue follows the theme chosen in the extension and switches supplied wordmarks", async (t) => {
   const page = await newPage(t);
   await page.goto(`${baseUrl}/`);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
   const darkLogo = await page.locator("#brand-logo").getAttribute("src");
-  for (const theme of ["vice", "light", "glass"]) {
+  for (const theme of ["vice", "light", "dark"]) {
     const response = await fetch(`${baseUrl}/api/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme }) });
     assert.equal(response.status, 200);
     await Promise.all([
@@ -464,10 +1043,10 @@ test("the Inbox page follows the theme chosen in the extension", async (t) => {
     assert.equal((await page.locator("#brand-logo").getAttribute("src")) === darkLogo, theme !== "light", `${theme} logo`);
   }
   await page.reload();
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "glass");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
 });
 
-test("the TouchUp popup previews real notes, sends the full batch, and preserves selection and settings", async (t) => {
+test("the compact Pinpoint popup counts fixes, sends the full batch, and preserves selection and settings", async (t) => {
   for (let index = 0; index < 4; index++) {
     const response = await fetch(`${baseUrl}/api/feedback`, {
       method: "POST",
@@ -481,39 +1060,79 @@ test("the TouchUp popup previews real notes, sends the full batch, and preserves
     assert.equal(response.status, 201);
   }
   const page = await popupPage(t);
-  assert.equal(await page.locator(".queue-card").count(), 3, "the compact preview shows only three notes");
-  assert.equal(await page.locator("#inbox-count").textContent(), "4 notes");
-  assert.equal(await page.locator("#send-to-agent").textContent(), "Send 4 to agent↗");
-  assert.match(await page.locator(".queue-card").first().textContent(), /<img src=x/);
-  assert.equal(await page.locator(".queue-card img").count(), 0, "feedback is text, never injected HTML");
+  assert.equal(await page.locator("#queue-preview, .queue-heading, #open-inbox").count(), 0, "recent fixes and View all are removed");
+  assert.equal(await page.locator("#queue-label").textContent(), "Queue (4 Fixes)");
+  assert.equal(await page.locator("#send-to-agent").textContent(), "Send Queue to Agent↗");
+  assert.equal(await page.evaluate(() => window.feedbackRequests.some((url) => new URL(url).search === "")), false, "the popup reads only the count, never full feedback");
   assert.equal(await page.locator(".brand-logo").evaluate((image) => image.complete && image.naturalWidth > 0), true);
-  assert.equal(await page.locator("body").evaluate((body) => body.getBoundingClientRect().width), 348);
+  assert.equal(await page.locator("body").evaluate((body) => body.getBoundingClientRect().width), 296);
+  assert.equal(await page.locator("#main-view #connection-status").count(), 1);
+  assert.equal(await page.locator("#connection-status").isVisible(), true, "connection status is integrated into the main popup");
+  assert.equal(await page.locator(".brand-logo").evaluate((image) => image.getBoundingClientRect().width), 128);
+  assert.match(await page.locator(".select-icon").evaluate((icon) => getComputedStyle(icon).maskImage), /circle-icon\.png/);
+  assert.equal(await page.locator("#select-element").evaluate((button) => getComputedStyle(button).backgroundColor), await page.locator("#send-to-agent").evaluate((button) => getComputedStyle(button).backgroundColor), "Select Element has a filled, active action style");
+  assert.equal(await page.locator("#view-queue .btn-icon").evaluate((icon) => icon.getBoundingClientRect().width), 21, "the Queue icon grows by exactly 1px");
+  assert.equal(await page.locator("#open-settings svg").evaluate((icon) => icon.getBoundingClientRect().width), 22, "the gear is larger than its former 17px");
+  assert.equal(await page.locator("#open-settings svg path").evaluate((shape) => { const box = shape.getBBox(); return Math.abs(box.width - box.height) < .1; }), true, "the Classic gear is exactly as wide as it is tall");
+  assert.match(await page.locator("#shortcut-hint").textContent(), /(?:Option|Alt) \+ Shift \+ P/);
+  assert.equal(await page.locator(".brand-tagline").textContent(), "Pin it. Queue it. Fix it.");
+  assert.equal(await page.getByText("One batch. Your agent makes the edits.", { exact: true }).count(), 0);
+  const select = page.getByRole("button", { name: "Select Element", exact: true });
+  const viewQueue = page.getByRole("button", { name: "Queue (4 Fixes)", exact: true });
+  const selectBox = await select.boundingBox();
+  const queueBox = await viewQueue.boundingBox();
+  const sendBox = await page.locator("#send-to-agent").boundingBox();
+  assert.deepEqual([selectBox.x, selectBox.width], [queueBox.x, queueBox.width]);
+  assert.deepEqual([selectBox.x, selectBox.width], [sendBox.x, sendBox.width]);
+  assert(queueBox.y >= selectBox.y + selectBox.height + 8, "Queue follows Select Element vertically");
+  assert(sendBox.y >= queueBox.y + queueBox.height + 8, "Send follows Queue vertically");
+  assert.equal(await page.locator("body").evaluate((body) => body.scrollWidth <= body.getBoundingClientRect().width), true, "the compact popup must not overflow");
+  assert.equal(await page.locator(".primary-actions .button").evaluateAll((buttons) => buttons.every((button) => button.scrollWidth <= button.clientWidth)), true, "both action labels fit without clipping");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
   await page.locator("#send-to-agent").click();
-  assert.equal(await page.evaluate(() => window.copiedBrief), "/TouchUp");
-  assert.match(await page.locator("#message").textContent(), /process 4 notes/);
-  assert.equal((await (await fetch(`${baseUrl}/api/feedback`)).json()).items.length, 4, "copying does not remove notes");
+  await page.locator("#message").filter({ hasText: "Opened your coding agent in VS Code with 4 fixes. Nothing to paste." }).waitFor();
+  assert.equal(await page.evaluate(() => window.copiedBrief), "", "one click, nothing to paste");
+  assert.equal((await chatCalls()).length, 1);
+  assert.equal((await (await fetch(`${baseUrl}/api/feedback`)).json()).items.length, 4, "handoff does not remove notes");
+  // If VS Code cannot be opened the same request is copied, and a blocked clipboard still shows it.
+  await writeFile(codeFail, "");
+  await page.locator("#send-to-agent").click();
+  await page.locator("#message").filter({ hasText: "VS Code could not be opened automatically" }).waitFor();
+  assert.match(await page.evaluate(() => window.copiedBrief), /^\/TouchUp batch [a-f0-9-]{36}\n\nRead and follow/);
   await page.evaluate(() => { window.clipboardFailure = true; });
   await page.locator("#send-to-agent").click();
-  assert.match(await page.locator("#message").textContent(), /Clipboard access failed/);
+  await page.locator("#message").filter({ hasText: "the clipboard is unavailable. Copy this into your agent chat" }).waitFor();
+  await rm(codeFail, { force: true });
+  await page.evaluate(() => { window.clipboardFailure = false; });
   await page.locator("#select-element").click();
+  await page.waitForFunction(() => window.calls.executeScript === 1);
   assert.deepEqual(await page.evaluate(() => [window.calls.request, window.calls.executeScript]), [0, 1], "selection starts without re-requesting Inbox access");
 
   assert.deepEqual(await page.evaluate(() => window.openedTabs), []);
-  await page.locator("#open-inbox").click();
-  assert.deepEqual(await page.evaluate(() => window.openedTabs), [{ url: "http://127.0.0.1:4321/" }]);
+  await viewQueue.click();
+  await page.waitForFunction(() => window.openedTabs.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.openedTabs), [{ url: "http://127.0.0.1:4321/" }], "the counted Queue button opens the verified local page");
 
   await page.locator("#open-settings").click();
+  await page.locator("#settings-view").waitFor({ state: "visible" });
   assert.equal(await page.locator("#main-view").isHidden(), true);
-  assert.deepEqual(await page.locator("#settings-view").evaluate((view) => [...view.querySelectorAll("legend, h2")].map((heading) => heading.textContent)), ["UI Theme", "Shortcut"], "themes come before the shortcut");
+  assert.equal(await page.locator("#settings-view #connection-status").count(), 0, "settings do not duplicate the main status");
+  assert.deepEqual(await page.locator("#settings-view").evaluate((view) => [...view.querySelectorAll("legend, h2")].map((heading) => heading.textContent)), ["Design studio", "Color theme", "Theme", "Shortcut"], "design and color choices come before the shortcut");
   assert.equal(await page.locator("#settings-view").isVisible(), true);
   await page.getByRole("radio", { name: "Light" }).check();
+  await page.getByText("Theme synced with Queue.", { exact: true }).waitFor();
+  await page.waitForFunction(() => window.stored.theme === "light");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
-  assert.deepEqual(await page.evaluate(() => window.stored), { theme: "light" });
+  assert.match(await page.locator(".brand-logo").getAttribute("src"), /pinbox-logo-light\.png$/);
+  assert.deepEqual(await page.evaluate(() => window.stored), { appearance:{design:"classic",layout:0,palette:0}, theme: "light" });
   await page.getByRole("radio", { name: "Ember" }).check();
+  await page.waitForFunction(() => window.stored.theme === "vice");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "vice");
-  assert.deepEqual(await page.evaluate(() => window.stored), { theme: "vice" });
-  await page.getByRole("radio", { name: "Sage" }).check();
+  assert.deepEqual(await page.evaluate(() => window.stored), { appearance:{design:"classic",layout:0,palette:0}, theme: "vice" });
+  assert.equal(await page.getByRole("radio", { name: "Cyberpunk" }).count(), 0);
+  await page.getByRole("radio", { name: "Dark", exact: true }).check();
+  await page.waitForFunction(() => window.stored.theme === "dark");
+  assert.match(await page.locator(".brand-logo").getAttribute("src"), /pinbox-logo-dark\.png$/);
   assert.equal(await page.locator("#shortcut-status").textContent(), "");
   assert.equal(await page.locator("#reset-shortcut").textContent(), "Click, then press your new keys.");
   assert.equal(await page.locator("#reset-shortcut").isDisabled(), true);
@@ -532,6 +1151,7 @@ test("the TouchUp popup previews real notes, sends the full batch, and preserves
   await page.locator("#reset-shortcut").click();
   await page.waitForFunction(() => document.querySelector("#reset-shortcut").textContent === "Click, then press your new keys.");
   assert.equal(await page.evaluate(() => window.calls.reset), 1);
+  assert.equal(await page.evaluate(() => window.shortcut), "Alt+Shift+P");
   await page.locator("#record-shortcut").click();
   await page.keyboard.press("KeyQ");
   assert.match(await page.locator("#shortcut-status").textContent(), /Use Option, Control or Command/);
@@ -544,40 +1164,68 @@ test("the TouchUp popup previews real notes, sends the full batch, and preserves
 test("the popup never enables handoff for empty, invalid, unavailable, or unpermitted queues", async (t) => {
   const page = await popupPage(t);
   assert.equal(await page.locator("#send-to-agent").isDisabled(), true);
-  assert.match(await page.locator("#queue-preview").textContent(), /Nothing queued yet/);
-  await page.route(`${baseUrl}/api/feedback`, (route) => route.fulfill({ json: { items: [{ content: "missing name" }] } }));
+  assert.equal(await page.locator("#queue-label").textContent(), "Queue (0 Fixes)");
+  assert.equal(await page.locator("#queue-status").count(), 0, "there is no redundant Queue message");
+  for (const count of [undefined, -1, 1.5, "5"]) {
+    await page.route(`${baseUrl}/api/feedback?count=1`, (route) => route.fulfill({ json: { count } }));
+    await page.evaluate(() => refreshCount());
+    assert.equal(await page.locator("#connection-status").textContent(), "Agent is Offline");
+    assert.match(await page.locator("#connection-help").textContent(), /invalid fix count/);
+    assert.equal(await page.locator("#queue-label").textContent(), "Queue (?)", "unknown is never misreported as an empty queue");
+    assert.equal(await page.locator("#send-to-agent").isDisabled(), true);
+    await page.unroute(`${baseUrl}/api/feedback?count=1`);
+  }
+  await page.route(`${baseUrl}/api/feedback?count=1`, (route) => route.fulfill({ status: 503, json: { error: "Unavailable" } }));
   await page.evaluate(() => refreshCount());
-  assert.equal(await page.locator("#connection-status").textContent(), "Offline");
-  assert.match(await page.locator("#queue-preview").textContent(), /invalid queue/);
-  assert.equal(await page.locator("#send-to-agent").isDisabled(), true);
-  await page.unroute(`${baseUrl}/api/feedback`);
-  await page.route(`${baseUrl}/api/feedback`, (route) => route.fulfill({ status: 503, json: { error: "Unavailable" } }));
-  await page.evaluate(() => refreshCount());
-  assert.match(await page.locator("#queue-preview").textContent(), /Start TouchUp.command/);
+  assert.match(await page.locator("#connection-help").textContent(), /Open TouchUp.command/);
   assert.equal(await page.locator("#send-to-agent").isDisabled(), true);
   const withoutAccess = await popupPage(t, false);
-  assert.match(await withoutAccess.locator("#queue-preview").textContent(), /Grant Inbox access/);
+  assert.match(await withoutAccess.locator("#connection-help").textContent(), /Grant Queue access/);
   assert.equal(await withoutAccess.locator("#send-to-agent").isDisabled(), true);
+  await withoutAccess.evaluate(() => { window.browser.permissions.request = async () => false; });
+  await withoutAccess.locator("#view-queue").click();
+  await withoutAccess.locator("#select-element").click();
+  assert.equal(await withoutAccess.locator("#message").textContent(), "", "declined permissions keep one recovery status, not another banner");
+  assert.match(await withoutAccess.locator("#connection-help").textContent(), /Grant Queue access/);
+  await withoutAccess.evaluate(() => { window.browser.permissions.request = async () => { window.calls.request += 1; return true; }; });
+  await withoutAccess.locator("#connection-indicator").click();
+  await withoutAccess.locator("#connection-status").filter({ hasText: "Agent is Connected" }).waitFor();
+  assert.equal(await withoutAccess.evaluate(() => window.calls.request), 1, "the status can request access directly");
+});
+
+test("offline actions use one concise status with accessible recovery help and a working retry", async (t) => {
+  const page = await popupPage(t);
+  await page.route(`${baseUrl}/api/feedback?health=1`, (route) => route.abort());
+  await page.evaluate(() => refreshCount());
+  const status = page.locator("#connection-status");
+  const help = page.getByRole("tooltip");
+  assert.equal(await status.textContent(), "Agent is Offline");
+  assert.equal(await status.isVisible(), true);
+  assert.equal(await help.isVisible(), false);
+  await page.locator("#connection-indicator").hover();
+  await help.waitFor({ state: "visible" });
+  assert.match(await help.textContent(), /TouchUp.command.*Terminal.*retry/);
+  assert.match(await help.textContent(), /not a live agent chat/);
+  assert.equal((await help.textContent()).match(/TouchUp.command/g).length, 1, "startup advice is never appended twice");
+  await page.keyboard.press("Escape");
+  assert.equal(await help.isVisible(), false, "Escape dismisses hover help without moving the pointer");
+  await page.locator("#connection-indicator").focus();
+  await help.waitFor({ state: "visible" });
+  for (const id of ["view-queue", "select-element"]) {
+    await page.locator(`#${id}`).click();
+    assert.equal(await page.locator("#message").textContent(), "", "an offline click never repeats the status in a second banner");
+    assert.equal(await status.textContent(), "Agent is Offline");
+  }
+  assert.deepEqual(await page.evaluate(() => [window.openedTabs.length, window.calls.executeScript]), [0, 0]);
+  await page.unroute(`${baseUrl}/api/feedback?health=1`);
+  await page.locator("#connection-indicator").click();
+  await status.filter({ hasText: "Agent is Connected" }).waitFor();
+  assert.equal(await page.locator("#queue-label").textContent(), "Queue (0 Fixes)");
+  assert.equal(await page.locator("#message").textContent(), "");
 });
 
 test("the settings page stores every preference and can reset them all", async (t) => {
-  const page = await newPage(t);
-  const html = await readFile(new URL("../../extension/options.html", import.meta.url), "utf8");
-  const themeCss = await readFile(new URL("../../extension/theme.css", import.meta.url), "utf8");
-  const optionsCss = await readFile(new URL("../../extension/options.css", import.meta.url), "utf8");
-  await page.setContent(html.replace(/<link[^>]+\.css[^>]*>/g, "").replace(/<script[^>]+><\/script>/g, ""));
-  await page.addStyleTag({ content: `${themeCss}\n${optionsCss}` });
-  await page.evaluate(() => {
-    window.stored = {};
-    window.resets = 0;
-    window.browser = {
-      permissions: { contains: async () => true, request: async () => true },
-      commands: { getAll: async () => [{ name: "start-element-selection", shortcut: "Alt+Shift+T" }], reset: async () => { window.resets += 1; }, openShortcutSettings: async () => {} },
-      storage: { local: { get: async (defaults) => ({ ...defaults, ...window.stored }), set: async (values) => Object.assign(window.stored, values), clear: async () => { window.stored = {}; } } },
-    };
-    window.fetch = async () => ({ ok: true });
-  });
-  for (const file of ["shared.js", "options.js"]) await page.addScriptTag({ path: fileURLToPath(new URL(`../../extension/${file}`, import.meta.url)) });
+  const page = await popupPage(t, true, "options.html");
   await page.waitForFunction(() => document.querySelector("#tooltip-delay").value === "500");
   assert.equal(await page.locator("#auto-open-inbox").isChecked(), false);
   assert.equal(await page.locator("#include-screenshot").isChecked(), true, "screenshots are on by default");
@@ -590,12 +1238,143 @@ test("the settings page stores every preference and can reset them all", async (
   await page.locator("#auto-open-inbox").check();
   await page.locator("#include-screenshot").uncheck();
   await page.getByRole("radio", { name: "Ember" }).check();
-  assert.deepEqual(await page.evaluate(() => window.stored), { tooltipDelay: "off", autoOpenInbox: true, screenshot: false, theme: "vice" });
+  assert.deepEqual(await page.evaluate(() => window.stored), { appearance:{design:"classic",layout:0,palette:0}, tooltipDelay: "off", autoOpenInbox: true, screenshot: false, theme: "vice" });
 
   await page.locator("#reset-all").click();
   await page.waitForFunction(() => document.querySelector("#reset-status").textContent.startsWith("All settings"));
-  assert.deepEqual(await page.evaluate(() => [window.stored, window.resets]), [{}, 1]);
+  assert.deepEqual(await page.evaluate(() => [window.stored, window.calls.reset]), [{}, 1]);
   assert.equal(await page.locator("#tooltip-delay").inputValue(), "500");
   assert.equal(await page.locator("#include-screenshot").isChecked(), true);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+});
+
+test("an older count response cannot enable handoff after a newer request fails", async (t) => {
+  const page = await popupPage(t);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let requests = 0;
+  await page.route(`${baseUrl}/api/feedback?count=1`, (route) => {
+    if (++requests === 1) release(route);
+    else return route.fulfill({ json: { count: -1 } });
+  });
+  const requested = page.waitForRequest(`${baseUrl}/api/feedback?count=1`);
+  const previous = page.evaluate(() => refreshCount());
+  await requested;
+  const route = await held;
+  try {
+    await page.evaluate(() => refreshCount());
+  } finally {
+    await route.fulfill({ json: { count: 5 } });
+    await previous;
+  }
+  assert.equal(await page.locator("#send-to-agent").isDisabled(), true);
+  assert.equal(await page.locator("#queue-label").textContent(), "Queue (?)");
+  assert.match(await page.locator("#connection-help").textContent(), /invalid fix count/);
+});
+
+test("themes are settings-only and the Queue follows them without the popup overwriting saved choices", async (t) => {
+  const inbox = await newPage(t);
+  await inbox.goto(baseUrl);
+  assert.equal(await inbox.getByRole("combobox", { name: "Theme", exact: true }).count(), 0);
+  assert.equal(await inbox.locator("#inbox-theme").count(), 0);
+  const settings = await popupPage(t, true, "options.html");
+  await Promise.all([
+    settings.waitForResponse((response) => response.url().endsWith("/api/theme") && response.request().method() === "PUT"),
+    settings.getByRole("radio", { name: "Light", exact: true }).check(),
+  ]);
+  const popup = await popupPage(t);
+  assert.equal(await popup.evaluate(() => document.documentElement.dataset.theme), "light");
+  assert.equal((await (await fetch(`${baseUrl}/api/theme`)).json()).theme, "light");
+  await popup.locator("#open-settings").click();
+  await Promise.all([
+    popup.waitForResponse((response) => response.url().endsWith("/api/theme") && response.request().method() === "PUT"),
+    popup.getByRole("radio", { name: "Ember" }).check(),
+  ]);
+  await inbox.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await inbox.waitForFunction(() => document.documentElement.dataset.theme === "vice");
+  await inbox.route("**/api/theme", (route) => route.fulfill({ status: 500, json: { error: "Cannot load theme" } }));
+  await inbox.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await inbox.getByText("Could not synchronize the theme. Your current theme is unchanged.", { exact: true }).waitFor();
+  assert.equal(await inbox.evaluate(() => document.documentElement.dataset.theme), "vice", "failed synchronization preserves the current theme");
+});
+
+test("an obsolete Pinpoint service cannot receive fixes or themes or masquerade as this Queue", async (t) => {
+  const popup = await popupPage(t);
+  const writes = [];
+  await popup.route("**/api/**", (route) => {
+    if (route.request().method() !== "GET") writes.push(route.request().url());
+    if (route.request().url().includes("health=1")) return route.fulfill({ json: { app: "Pinpoint", extensionId: "pointfix-ui-feedback@local", projectId: "old-project" } });
+    return route.continue();
+  });
+  await popup.evaluate(() => refreshCount());
+  assert.equal(await popup.locator("#send-to-agent").isDisabled(), true);
+  assert.match(await popup.locator("#connection-help").textContent(), /Another service/);
+  await popup.locator("#view-queue").click();
+  assert.equal(await popup.locator("#message").textContent(), "");
+  assert.deepEqual(await popup.evaluate(() => window.openedTabs), [], "View Queue also refuses an unrelated local service");
+  await popup.locator("#open-settings").click();
+  await popup.getByRole("radio", { name: "Light" }).check();
+  await popup.locator("[data-theme-status]").filter({ hasText: "Another service" }).waitFor();
+  assert.deepEqual(writes, [], "a theme change never writes to the old Inbox");
+
+  const capture = await capturePage(t, { screenshot: false });
+  await capture.route("**/api/feedback?health=1", (route) => route.fulfill({ json: { app: "Pinpoint", extensionId: "pointfix-ui-feedback@local", projectId: "old-project" } }));
+  await capture.locator("#submit").click();
+  const note = await captureControl(capture, "textarea");
+  await note.fill("Keep my fix in the panel");
+  await (await captureControl(capture, ".save")).click();
+  await capture.waitForFunction(() => window.captureShadow.querySelector(".notice").textContent.includes("Another service"));
+  assert.equal(await note.inputValue(), "Keep my fix in the panel");
+  assert.equal(await (await captureControl(capture, ".save")).isEnabled(), true);
+  assert.equal((await (await fetch(`${baseUrl}/api/feedback?count=1`)).json()).count, 0);
+});
+
+test("the counted Queue button handles one fix and long counts without clipping its label", async (t) => {
+  const page = await popupPage(t);
+  let count = 1;
+  await page.route(`${baseUrl}/api/feedback?count=1`, (route) => route.fulfill({ json: { count } }));
+  for (count of [1, 12345, Number.MAX_SAFE_INTEGER]) {
+    await page.evaluate(() => refreshCount());
+    assert.equal(await page.locator("#queue-label").textContent(), `Queue (${count} ${count === 1 ? "Fix" : "Fixes"})`);
+    assert.equal(await page.locator("#view-queue").evaluate((button) => button.scrollWidth <= button.clientWidth), true);
+    assert.equal(await page.locator("#send-to-agent").textContent(), "Send Queue to Agent↗", "handoff wording does not change with the count");
+  }
+});
+
+test("Queue headers align around the separator, share the popup's handoff style, and show a red removal hover", async (t) => {
+  const saved = await fetch(`${baseUrl}/api/feedback`, {
+    method: "POST",
+    body: JSON.stringify({ page: { url: "https://example.test/a" }, element: { selector: "#hero" }, comment: "Tighten this spacing" }),
+  });
+  assert.equal(saved.status, 201);
+  await fetch(`${baseUrl}/api/appearance`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(curatedDefault)});
+  const page = await newPage(t);
+  await page.goto(baseUrl);
+  await page.locator(".feedback-item").waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Queue", exact: true }).count(), 1);
+  assert.equal(await page.locator(".masthead").evaluate((header) => getComputedStyle(header, "::after").content), "none", "there is no horizontal rule below the logo");
+  for (const width of [320, 620, 960]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [logo, divider, title, tagline] = await Promise.all([
+      page.locator(".brand-logo").boundingBox(), page.locator(".brand-divider").boundingBox(),
+      page.locator("#page-title").boundingBox(), page.locator(".brand-tagline").boundingBox(),
+    ]);
+    assert(Math.abs((divider.x - logo.x - logo.width) - (title.x - divider.x - divider.width)) <= 1, `${width}px has equal visible gaps around the separator`);
+    assert(tagline.y - logo.y - logo.height >= 4 && tagline.y - logo.y - logo.height <= 8, "the tagline sits directly below the wordmark");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${width}px has no horizontal overflow`);
+  }
+  const popup = await popupPage(t,true,"popup.html",{appearance:curatedDefault});
+  const handoffStyle = (button) => button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.color, style.backgroundColor, style.fontFamily, style.fontSize, style.fontWeight, style.borderRadius, style.minHeight];
+  });
+  assert.deepEqual(await handoffStyle(page.locator("#copy-brief")), await handoffStyle(popup.locator("#send-to-agent")));
+  assert.equal(await page.locator("#copy-brief .send-icon path").getAttribute("d"),await popup.locator("#send-to-agent .icon path").getAttribute("d"));
+  const remove = page.locator(".remove-item");
+  const before = await remove.evaluate((button) => getComputedStyle(button).color);
+  await remove.hover();
+  const after = await remove.evaluate((button) => getComputedStyle(button).color);
+  assert.notEqual(after, before);
+  const [red, green, blue] = after.match(/\d+/g).map(Number);
+  assert(red > green * 1.5 && green > red * .35 && blue < red * .75, "removal uses a legible rose-red rather than the pink action color");
 });

@@ -1,8 +1,90 @@
 const isMac = /Mac|iPhone|iPad/i.test(`${navigator.platform} ${navigator.userAgent}`);
 const commandName = "start-element-selection";
-const defaultShortcut = "Alt+Shift+T";
-const themes = ["glass", "dark", "light", "vice"];
+const defaultShortcut = "Alt+Shift+P";
 const settingDefaults = { theme: "dark", tooltipDelay: "500", autoOpenInbox: false, screenshot: true };
+const designReady = import("./designs.mjs");
+let currentAppearance = { design: "vector", layout: 0, palette: 0 };
+let designLibrary;
+let appliedDesignTokens = [];
+let appearanceSync = Promise.resolve();
+
+function replaceMarkup(element, markup) {
+  // Renderers escape external text; parse templates inertly rather than using an HTML sink.
+  const parsed = new DOMParser().parseFromString(markup, "text/html");
+  element.replaceChildren(...parsed.body.childNodes);
+}
+
+async function applyAppearance(appearance) {
+  designLibrary = await designReady;
+  if (!designLibrary.isAppearance(appearance)) throw new Error("Unknown interface, layout, or palette.");
+  currentAppearance = { ...appearance };
+  const root = document.documentElement;
+  for (const token of appliedDesignTokens) root.style.removeProperty(token);
+  const tokens = designLibrary.appearanceTokens(appearance);
+  appliedDesignTokens = Object.keys(tokens);
+  for (const [key, value] of Object.entries(tokens)) root.style.setProperty(key, value);
+  root.dataset.design = appearance.design;
+  const world = designLibrary.getWorld(appearance);
+  const scheme = world ? world.themes[appearance.palette].scheme : root.dataset.theme === "light" ? "light" : "dark";
+  root.style.colorScheme = scheme;
+  for (const logo of document.querySelectorAll(".brand-logo")) {
+    logo.src = scheme === "light" ? "pinbox-logo-light.png" : "pinbox-logo-dark.png";
+  }
+  document.dispatchEvent(new CustomEvent("appearancechange"));
+}
+
+async function loadAppearance() {
+  try {
+    const stored = await browser.storage.local.get({ appearance: currentAppearance });
+    const library = await designReady;
+    const migrated = library.getAppearanceMigration(stored.appearance);
+    if (migrated) {
+      await browser.storage.local.set({appearance:migrated});
+      await applyAppearance(migrated);
+      for (const status of document.querySelectorAll("[data-appearance-status]")) {
+        status.textContent = library.isRetiredAppearance(stored.appearance)
+          ? "Your previous design was retired. Vector is selected; the two main themes and earlier studies are available below."
+          : "Your saved layout was updated to the compact reference. Your color selection is preserved.";
+      }
+    } else await applyAppearance(stored.appearance);
+  } catch (error) {
+    console.error("Pinpoint could not load the interface.", error);
+    for (const status of document.querySelectorAll("[data-appearance-status]")) {
+      status.textContent = "Could not load your interface. Select one of the retained designs to save it again.";
+    }
+  }
+  return currentAppearance;
+}
+
+async function saveAppearance(appearance) {
+  const library = await designReady;
+  if (!library.isAppearance(appearance)) throw new Error("Unknown interface, layout, or palette.");
+  await browser.storage.local.set({ appearance });
+  await applyAppearance(appearance);
+  const statuses = document.querySelectorAll("[data-appearance-status]");
+  for (const status of statuses) status.textContent = "Interface saved. Syncing Queue colors…";
+  const sync = async () => {
+    try {
+      await verifyInbox();
+      const response = await fetch(`${inboxUrl}/api/appearance`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(appearance),
+      });
+      if (!response.ok) throw new Error("Restart Queue to sync the new design colors.");
+      if (JSON.stringify(appearance) === JSON.stringify(currentAppearance)) {
+        for (const status of statuses) status.textContent = "Interface saved. Queue colors synced.";
+      }
+    } catch (error) {
+      console.error("Pinpoint could not sync the interface with Queue.", error);
+      if (JSON.stringify(appearance) === JSON.stringify(currentAppearance)) {
+        for (const status of statuses) status.textContent = `Saved in the add-on. ${error.message || "Queue colors could not sync; retry your selection."}`;
+      }
+    }
+  };
+  appearanceSync = appearanceSync.then(sync, sync);
+  await appearanceSync;
+}
 
 async function loadSettings() {
   try {
@@ -55,32 +137,78 @@ function shortcutFromEvent(event) {
 }
 
 function applyTheme(theme) {
-  document.documentElement.dataset.theme = themes.includes(theme) ? theme : "dark";
+  const normalized = normalizeTheme(theme);
+  document.documentElement.dataset.theme = themes.includes(normalized) ? normalized : "dark";
+  for (const logo of document.querySelectorAll(".brand-logo")) {
+    logo.src = document.documentElement.dataset.theme === "light" ? "pinbox-logo-light.png" : "pinbox-logo-dark.png";
+  }
+  for (const input of document.querySelectorAll('input[name="theme"]')) {
+    input.checked = input.value === document.documentElement.dataset.theme;
+  }
+  if (designLibrary) applyAppearance(currentAppearance).catch(themeError);
 }
 
-// Mirrors the choice to the local Inbox so its page uses the same theme; skipped silently when Inbox access or the server is missing.
-function pushTheme(theme) {
-  fetch("http://127.0.0.1:4321/api/theme", {
+function themeStatus(message) {
+  for (const status of document.querySelectorAll("[data-theme-status]")) status.textContent = message;
+}
+
+function themeError(error) {
+  console.error("Pinpoint could not synchronize the theme.", error);
+  themeStatus(error.message || "Could not synchronize the theme with Queue.");
+}
+
+async function pushTheme(theme) {
+  await verifyInbox();
+  const response = await fetch(`${inboxUrl}/api/theme`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ theme }),
-  }).catch(() => {});
+  });
+  if (!response.ok) throw new Error("Theme saved in the extension, but Queue could not save it. Try selecting it again.");
+  themeStatus("Theme synced with Queue.");
 }
 
 async function loadTheme() {
+  const inputs = document.querySelectorAll('input[name="theme"]');
+  for (const input of inputs) input.disabled = true;
   try {
     const { theme } = await browser.storage.local.get({ theme: "dark" });
     applyTheme(theme);
-    pushTheme(document.documentElement.dataset.theme);
-    return document.documentElement.dataset.theme;
-  } catch {
+  } catch (error) {
     applyTheme("dark");
-    return "dark";
+    themeError(error);
   }
+  try {
+    if (!await browser.permissions.contains({ origins: ["http://127.0.0.1/*", "http://localhost/*"] })) {
+      throw new Error("Grant Queue access to keep themes in sync.");
+    }
+    const theme = await readInboxTheme();
+    await browser.storage.local.set({ theme });
+    applyTheme(theme);
+    themeStatus("Theme synced with Queue.");
+  } catch (error) {
+    themeError(error);
+  }
+  for (const input of inputs) input.disabled = false;
+  return document.documentElement.dataset.theme;
 }
 
 async function saveTheme(theme) {
-  applyTheme(theme);
-  await browser.storage.local.set({ theme: document.documentElement.dataset.theme });
-  pushTheme(document.documentElement.dataset.theme);
+  const inputs = document.querySelectorAll('input[name="theme"]');
+  for (const input of inputs) input.disabled = true;
+  themeStatus("Saving theme…");
+  try {
+    applyTheme(theme);
+    await browser.storage.local.set({ theme: document.documentElement.dataset.theme });
+    await pushTheme(document.documentElement.dataset.theme);
+  } finally {
+    for (const input of inputs) input.disabled = false;
+  }
 }
+
+browser.storage.onChanged?.addListener((changes, area) => {
+  if (area === "local" && changes.theme) applyTheme(changes.theme.newValue);
+  if (area === "local" && changes.appearance) {
+    designReady.then(library => applyAppearance(changes.appearance.newValue || library.curatedDefault)).catch(themeError);
+  }
+});

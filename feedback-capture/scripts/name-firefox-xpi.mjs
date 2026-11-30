@@ -5,7 +5,7 @@ import JSZip from "jszip";
 const artifactsDirectory = resolve("artifacts");
 const sourceManifest = JSON.parse(await readFile("extension/manifest.json", "utf8"));
 const expectedId = sourceManifest.browser_specific_settings?.gecko?.id;
-if (typeof expectedId !== "string" || !expectedId) throw new Error("TouchUp's manifest is missing its Firefox add-on ID.");
+if (typeof expectedId !== "string" || !expectedId) throw new Error("Pinpoint's manifest is missing its Firefox add-on ID.");
 await mkdir(artifactsDirectory, { recursive: true });
 const entries = await readdir(artifactsDirectory, { withFileTypes: true });
 
@@ -20,7 +20,8 @@ for (const entry of entries.filter((entry) => entry.isFile() && /\.xpi$/i.test(e
   if (typeof manifest.version !== "string" || !/^\d+(?:\.\d+){0,3}$/.test(manifest.version)) {
     throw new Error(`${entry.name} has an invalid release version.`);
   }
-  const filename = `TouchUp_v${manifest.version}.xpi`;
+  const prefix = manifest.name === "TouchUp" ? "TouchUp" : "Pinpoint";
+  const filename = `${prefix}_v${manifest.version}.xpi`;
   if (entry.name === filename) continue;
   const destinationPath = resolve(artifactsDirectory, filename);
 

@@ -1,6 +1,6 @@
 node_modules/
 dist/
 .astro/
-TouchUp/
+/TouchUp/
 feedback-capture/artifacts/
 .DS_Store

@@ -1,12 +1,13 @@
 ---
-import logo from "../../extension/touchup-logo-dark.svg?url";
-import lightLogo from "../../extension/touchup-logo-light.svg?url";
-import icon from "../../extension/touchup-icon.svg?url";
+import logo from "../../extension/pinbox-logo-dark.png?url";
+import lightLogo from "../../extension/pinbox-logo-light.png?url";
+import icon from "../../extension/pinpoint-icon-32.png?url";
 import "../../extension/theme.css";
+import "../../extension/components.css";
 import { readTheme } from "../lib/theme.ts";
 import { categories } from "../lib/categories.ts";
 
-const title = "TouchUp | Inbox";
+const title = "Pinpoint | Queue";
 const theme = await readTheme();
 ---
 
@@ -15,8 +16,8 @@ const theme = await readTheme();
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#111510" />
-    <link rel="icon" type="image/svg+xml" href={icon} />
+    <meta name="theme-color" content="#151216" />
+    <link rel="icon" type="image/png" href={icon} />
     <title>{title}</title>
   </head>
   <body>
@@ -24,27 +25,35 @@ const theme = await readTheme();
       <header class="masthead">
         <div class="brandline">
           <div class="brand-title">
-            <img class="brand-logo" id="brand-logo" src={theme === "light" ? lightLogo : logo} data-dark-src={logo} data-light-src={lightLogo} alt="TouchUp" />
+            <div class="brand-identity">
+              <img class="brand-logo" id="brand-logo" src={theme === "light" ? lightLogo : logo} data-dark-src={logo} data-light-src={lightLogo} alt="Pinpoint" />
+              <p class="brand-tagline">Pin it. Queue it. Fix it.</p>
+            </div>
             <span class="brand-divider" aria-hidden="true"></span>
             <div class="title-group">
-              <h1 id="page-title">Inbox</h1>
+              <h1 id="page-title">Queue</h1>
               <span class="count" id="item-count">(0 Fixes)</span>
             </div>
           </div>
           <div class="header-actions">
-            <button class="button clear-inbox" id="clear-inbox" type="button" hidden>Clear Inbox</button>
-            <button class="button handoff" id="copy-brief" type="button" disabled><svg class="send-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></svg><span>Send to Agent</span></button>
+            <button class="button clear-inbox" id="clear-inbox" type="button" hidden>Clear Queue</button>
+            <a class="button pinpoint-action pinpoint-secondary pinpoint-history" id="history-link" href="#history-fixes"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6M12 7v5l3 2"/></svg><span>History</span></a>
+            <button class="button agent-button pinpoint-action pinpoint-send" id="copy-brief" type="button" disabled><svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg><span>Send Queue To Agent</span></button>
           </div>
         </div>
       </header>
-      <p class="brand-tagline">Spot it. Queue it. Fix it.</p>
 
       <section class="inbox" aria-labelledby="page-title">
         <p id="queue-status" role="status" aria-live="polite"></p>
         <div class="feedback-list" id="feedback-list" aria-live="polite"></div>
-        <p class="storage-note">All reported fixes are locally stored <button class="folder-link" id="open-folder" type="button" aria-label="Open the Inbox folder" title="Open the Inbox folder">here</button> inside your project folder</p>
+        <p class="storage-note">All reported fixes are locally stored <button class="folder-link" id="open-folder" type="button" aria-label="Open the Queue folder" title="Open the Queue folder">here</button> inside your project folder</p>
       </section>
-
+      <section id="history-fixes" class="history-section" aria-labelledby="history-title">
+        <div class="history-section-heading"><div><p class="section-eyebrow">KEEP THE CONTEXT</p><h2 id="history-title" tabindex="-1">History Fixes <span id="history-count">0</span></h2></div></div>
+        <p class="history-guidance">Submitted batches stay here even after their Queue files are removed. Rollback copies a targeted request for your coding agent; it never silently rewrites your project. Applied fixes need recorded before/after changes.</p>
+        <p id="history-status" role="status" aria-live="polite"></p>
+        <div id="history-list"><p>Loading fix history…</p></div>
+      </section>
     </main>
     <dialog class="card confirm-dialog" id="clear-dialog" aria-labelledby="clear-title">
       <div class="confirm-content">
@@ -61,6 +70,12 @@ const theme = await readTheme();
 </html>
 
 <script>
+  import { appearanceTokens, getWorld, isAppearance } from "../../extension/designs.mjs";
+  import { screenshotPreview } from "../lib/queue-screenshot.ts";
+  import { historyUI } from "../lib/history-ui.ts";
+  import { sendToAgent } from "../../extension/handoff.mjs";
+  import type { ScreenshotSelection } from "../lib/screenshot.ts";
+  const history=historyUI();
   const list = document.getElementById("feedback-list");
   const status = document.getElementById("queue-status");
   const count = document.getElementById("item-count");
@@ -70,7 +85,7 @@ const theme = await readTheme();
   const clearDetails = document.getElementById("clear-details");
   const keepFixesButton = document.getElementById("keep-fixes");
   const confirmClearButton = document.getElementById("confirm-clear");
-  type FeedbackItem = { name: string; content: string; screenshot?: boolean };
+  type FeedbackItem = { name: string; content: string; screenshot?: boolean; selection?:ScreenshotSelection };
   let items: FeedbackItem[] = [];
   let handoffCopied = false;
   const categories = JSON.parse(document.getElementById("category-data")?.textContent ?? "[]") as { name: string; summary: string }[];
@@ -100,7 +115,7 @@ const theme = await readTheme();
       await reload();
       if (status) status.textContent = "Fix updated.";
     } catch (error) {
-      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox.";
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
     } finally {
       saveButton.disabled = false;
     }
@@ -121,7 +136,7 @@ const theme = await readTheme();
     if (items.length === 0) {
       const empty = document.createElement("div");
       empty.className = "card empty-state";
-      empty.innerHTML = '<span class="empty-mark" aria-hidden="true">＋</span><p>No fixes yet</p><span>Use TouchUp to select an element and describe the fix.</span>';
+      empty.innerHTML = '<span class="empty-mark" aria-hidden="true">＋</span><p>No fixes yet</p><span>Use Pinpoint to select an element and describe the fix.</span>';
       list.append(empty);
       return;
     }
@@ -148,11 +163,11 @@ const theme = await readTheme();
         remove.disabled = true;
         try {
           const response = await fetch(`/api/feedback?name=${encodeURIComponent(item.name)}`, { method: "DELETE" });
-          if (!response.ok) throw new Error("Could not remove the report. Refresh Inbox and try again.");
+          if (!response.ok) throw new Error("Could not remove the fix. Refresh Queue and try again.");
           await reload();
           if (status) status.textContent = "Fix removed.";
         } catch (error) {
-          if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox.";
+          if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
         } finally {
           remove.disabled = false;
         }
@@ -255,17 +270,7 @@ const theme = await readTheme();
       });
       card.append(heading, details);
       if (item.screenshot) {
-        const shot = document.createElement("img");
-        shot.className = "fix-shot";
-        shot.src = `/api/screenshot?name=${encodeURIComponent(item.name)}`;
-        shot.alt = `Screenshot of the element selected for ${item.name}`;
-        shot.loading = "lazy";
-        // Shown at half its pixel size, so the outline baked into every screenshot looks equally thick.
-        shot.addEventListener("load", () => { shot.style.width = `${shot.naturalWidth / 2}px`; });
-        const shotWrap = document.createElement("div");
-        shotWrap.className = "fix-shot-wrap";
-        shotWrap.append(shot);
-        card.append(shotWrap);
+        card.append(screenshotPreview(item,`/api/screenshot?name=${encodeURIComponent(item.name)}`));
       }
       list.append(card);
     }
@@ -282,17 +287,17 @@ const theme = await readTheme();
     loading = (async () => {
       try {
         const response = await fetch("/api/feedback", { cache: "no-store" });
-        if (!response.ok) throw new Error("Inbox unavailable");
+        if (!response.ok) throw new Error("Queue unavailable");
         const result: unknown = await response.json();
         if (!result || typeof result !== "object" || !("items" in result) || !Array.isArray(result.items)
           || !result.items.every((item): item is FeedbackItem => item && typeof item === "object"
             && typeof item.name === "string" && typeof item.content === "string")) {
-          throw new Error("Inbox returned an invalid report list.");
+          throw new Error("Queue returned an invalid fix list.");
         }
         items = result.items;
         render();
       } catch (error) {
-        if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox. Restart the local server and refresh.";
+        if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue. Restart the local server and refresh.";
         throw error;
       } finally {
         loading = undefined;
@@ -302,24 +307,50 @@ const theme = await readTheme();
   }
 
   const brandLogo = document.querySelector<HTMLImageElement>("#brand-logo");
+  const themes = ["dark", "light", "vice"];
+  let designTokens: string[] = [];
+
+  async function syncAppearance() {
+    const response = await fetch("/api/appearance", { cache: "no-store" });
+    const appearance: unknown = await response.json();
+    if (!response.ok || !isAppearance(appearance)) throw new Error("Could not read the Queue design colors.");
+    for (const token of designTokens) document.documentElement.style.removeProperty(token);
+    const tokens = appearanceTokens(appearance);
+    designTokens = Object.keys(tokens);
+    for (const [name,value] of Object.entries(tokens)) document.documentElement.style.setProperty(name,value);
+    const world = getWorld(appearance);
+    document.documentElement.dataset.design=appearance.design;
+    document.documentElement.style.setProperty("--pinpoint-control-radius",appearance.design==="relay"?"8px":"11px");
+    const light = world ? world.themes[appearance.palette].scheme === "light" : document.documentElement.dataset.theme === "light";
+    document.documentElement.style.colorScheme = light ? "light" : "dark";
+    const source = light ? brandLogo?.dataset.lightSrc : brandLogo?.dataset.darkSrc;
+    if (brandLogo && source) brandLogo.src = source;
+  }
+
+  function applyTheme(theme: string) {
+    document.documentElement.dataset.theme = theme;
+    const source = theme === "light" ? brandLogo?.dataset.lightSrc : brandLogo?.dataset.darkSrc;
+    if (brandLogo && source) brandLogo.src = source;
+  }
 
   async function syncTheme() {
     try {
       const response = await fetch("/api/theme", { cache: "no-store" });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error("Could not load the Queue theme.");
       const { theme } = await response.json();
-      if (typeof theme !== "string") return;
-      document.documentElement.dataset.theme = theme;
-      const source = theme === "light" ? brandLogo?.dataset.lightSrc : brandLogo?.dataset.darkSrc;
-      if (brandLogo && source) brandLogo.src = source;
-    } catch {
-      // The theme is cosmetic; keep the current one.
+      if (!themes.includes(theme)) throw new Error("Queue returned an invalid theme.");
+      applyTheme(theme);
+      await syncAppearance();
+    } catch (error) {
+      console.error("Pinpoint could not load its theme.", error);
+      if (status) status.textContent = "Could not synchronize the theme. Your current theme is unchanged.";
     }
   }
 
   function refresh() {
     syncTheme();
-    load().catch((error) => console.error("Inbox could not refresh its inbox.", error));
+    history.refresh();
+    load().catch((error) => console.error("Pinpoint could not refresh its Queue.", error));
   }
 
   async function reload() {
@@ -328,22 +359,23 @@ const theme = await readTheme();
   }
 
   copyButton?.addEventListener("click", async () => {
-    const brief = "/TouchUp";
-
-    if (status) status.textContent = "Copying…";
+    copyButton.disabled=true;
+    if (status) status.textContent = "Saving your batch and opening your coding agent…";
     try {
-      await navigator.clipboard.writeText(brief);
+      const result=await sendToAgent("",{action:"submit"},text=>navigator.clipboard.writeText(text));
       handoffCopied = true;
       render();
-      if (status) status.textContent = `${brief} command copied. Paste it into your AI Agent chat to process all ${items.length === 1 ? "fix" : "fixes"} in Inbox.`;
-    } catch {
-      if (status) status.textContent = "Clipboard access failed. Copy /TouchUp and paste it into your AI Agent chat.";
-    }
+      const refreshed=await history.reload();
+      if (status) status.textContent = `${result.message}${refreshed?"":" History could not refresh; reload the page to retry."}`;
+    } catch(error) {
+      console.error("Pinpoint could not submit its Queue.",error);
+      if(status)status.textContent=error instanceof Error?error.message:"Could not submit the Queue. Retry.";
+    } finally {copyButton.disabled=items.length===0;}
   });
 
   clearButton?.addEventListener("click", () => {
     if (!clearDialog || !clearDetails || items.length === 0) return;
-    clearDetails.textContent = `This permanently deletes ${items.length} saved ${items.length === 1 ? "fix" : "fixes"} from Inbox. The copied prompt points the agent to these files, so clear them after the agent has finished using them.`;
+    clearDetails.textContent = `This deletes ${items.length} current Queue ${items.length === 1 ? "fix" : "fixes"}. Submitted batch snapshots and change receipts remain in History. Unsubmitted fixes have no history backup.`;
     if (clearDialog instanceof HTMLDialogElement) clearDialog.showModal();
   });
 
@@ -354,18 +386,18 @@ const theme = await readTheme();
   confirmClearButton?.addEventListener("click", async () => {
     if (!(confirmClearButton instanceof HTMLButtonElement) || !(clearDialog instanceof HTMLDialogElement)) return;
     confirmClearButton.disabled = true;
-    if (status) status.textContent = "Clearing Inbox…";
+    if (status) status.textContent = "Clearing Queue…";
     try {
       const response = await fetch("/api/feedback?all=1", { method: "DELETE" });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error ?? "Could not clear Inbox.");
+      if (!response.ok) throw new Error(result.error ?? "Could not clear Queue.");
       items = [];
       handoffCopied = false;
       render();
       clearDialog.close();
-      if (status) status.textContent = `Inbox cleared. ${result.deleted} ${result.deleted === 1 ? "fix" : "fixes"} deleted.`;
+      if (status) status.textContent = `Queue cleared. ${result.deleted} ${result.deleted === 1 ? "fix" : "fixes"} deleted.`;
     } catch (error) {
-      if (status) status.textContent = error instanceof Error ? error.message : "Could not clear Inbox.";
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not clear Queue.";
     } finally {
       confirmClearButton.disabled = false;
     }
@@ -378,7 +410,7 @@ const theme = await readTheme();
       if (!response.ok) throw new Error(result.path ? `${result.error} Folder: ${result.path}` : (result.error ?? "Could not open the folder."));
       if (status) status.textContent = `Opened ${result.path}`;
     } catch (error) {
-      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Inbox.";
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
     }
   });
 
@@ -417,86 +449,150 @@ const theme = await readTheme();
   .button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   .button:disabled { opacity: 0.55; cursor: not-allowed; }
   .shell { max-width: 1060px; min-height: 100vh; margin: 0 auto; padding: 0 42px 112px; display: flex; flex-direction: column; }
-  .masthead { position: relative; margin: 0 -42px; padding: 24px 42px 26px; }
-  .masthead::after { position: absolute; right: 42px; bottom: 0; left: 42px; height: 1px; background: var(--glass-border); content: ""; }
+  .masthead { margin: 0 -42px; padding: 24px 42px 0; }
   .header-actions { display: flex; align-items: center; gap: 10px; }
   .brandline { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
   .brand-title { display: flex; align-items: center; gap: 22px; }
-  .brand-divider { width: 1px; height: 44px; background: var(--glass-border); }
-  .brand-logo { position: relative; top: 0; width: min(220px, 40vw); height: auto; display: block; }
-  .brand-tagline { margin: 20px 0 0; color: var(--muted); font: 11px/1.5 var(--font-mono); letter-spacing: .3px; }
+  .brand-identity { flex: none; width: 220px; }
+  .brand-divider { flex: none; width: 1px; height: 44px; background: var(--glass-border); }
+  .brand-logo { width: 100%; height: auto; display: block; }
+  .brand-tagline { margin: 6px 0 0; color: var(--muted); font: 11px/1.5 var(--font-mono); }
   h1 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: 0; line-height: 1.2; }
-  .handoff { display: inline-flex; align-items: center; gap: 10px; padding-block: 0; padding-left: calc(1.5rem - 4px); background: var(--accent-fill); font-size: 16px; }
-  .send-icon { position: relative; top: 0; display: block; flex: 0 0 auto; }
-  .handoff span { position: relative; top: 0; display: block; padding-bottom: 2px; line-height: 1; }
-  .handoff:not(:disabled):hover { background: var(--accent-fill-hover); }
   .clear-inbox[hidden] { display: none; }
   .confirm-dialog { width: min(460px, calc(100vw - 32px)); padding: 0; background: var(--dialog-bg); }
-  .confirm-dialog::backdrop { background: rgba(255, 255, 255, 0.08); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .confirm-dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
   .confirm-content { padding: 22px; }
   .confirm-content h2 { margin: 0; font-size: 18px; }
   .confirm-content p { margin: 10px 0 20px; color: var(--text); font-size: 13px; line-height: 1.55; }
-  .confirm-actions { display: flex; justify-content: flex-end; gap: 9px; }
+  .confirm-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:9px; }
   .delete-fixes { background: var(--accent-fill); }
   .delete-fixes:not(:disabled):hover { background: var(--accent-fill-hover); }
   .delete-fixes:disabled { cursor: wait; }
-  .inbox { flex: 1; padding: 36px 0 50px; }
+  .inbox { flex: 1; padding: 28px 0 50px; }
   #queue-status:empty { display: none; }
-  #queue-status:not(:empty) { margin: 0 0 14px; padding: 11px 14px; color: var(--text); background: var(--glass-fill); border: 1px solid var(--glass-border); border-radius: 0.75rem; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 13px; font-weight: 600; }
+  #queue-status:not(:empty) { margin: 0 0 14px; padding: 11px 14px; color: var(--text); background: var(--glass-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 13px; font-weight: 600; line-height: 1.5; }
   .title-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .count { color: var(--muted); font: 12px/1.5 var(--font-mono); }
   .feedback-list { display: grid; gap: 14px; }
   .feedback-item { overflow: hidden; padding: 0; border-radius: 8px; }
-  .item-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 20px; background: var(--button-fill); border-bottom: 1px solid var(--glass-border); }
+  .item-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: var(--glass-fill); border-bottom: 1px solid var(--glass-border); }
   .item-title { min-width: 0; flex: 1 1 auto; display: flex; align-items: baseline; gap: 8px; }
-  .item-number { flex: 0 0 auto; color: var(--pink-text); font: 700 12px/1.5 var(--font-mono); }
-  .item-heading code { min-width: 0; overflow: hidden; color: var(--text); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-  .edit-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .item-number { flex: 0 0 auto; padding: 4px 6px; color: var(--pink-text); border: 1px solid var(--glass-border); border-radius: 3px; font: 700 11px/1.5 var(--font-mono); }
+  .item-heading code { min-width: 0; overflow: hidden; color: var(--muted); font: 11px/1.5 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+  .edit-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: var(--radius); font-size: 12px; font-weight: 600; }
   .edit-item + .remove-item { margin-left: 0; }
   .edit-item[hidden], .remove-item[hidden] { display: none; }
   .edit-form { display: grid; gap: 12px; padding: 17px; }
   .edit-target { overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .edit-fix { display: block; width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px; color: var(--text); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 0.75rem; text-shadow: none; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .edit-fix { display: block; width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px; color: var(--text); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: var(--radius); text-shadow: none; font: 14px/1.6 var(--font-sans); }
   .edit-fix:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
   .edit-actions { display: flex; justify-content: flex-end; gap: 9px; }
   .save-edit { background: var(--accent-fill); }
   .save-edit:not(:disabled):hover { background: var(--accent-fill-hover); }
-  .remove-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .remove-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: var(--radius); font-size: 12px; font-weight: 600; }
+  .remove-item:not(:disabled):hover, .remove-item:focus-visible { color: var(--danger-text); background: var(--danger-fill); border-color: var(--danger-border); }
   .feedback-item pre, .edit-form { background: var(--code-bg); }
-  .feedback-item pre { overflow: auto; max-height: 360px; margin: 0; padding: 17px; color: var(--text); font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .fix-shot-wrap { padding: 0 17px 17px; background: var(--code-bg); }
-  .fix-shot { display: block; max-width: 100%; height: auto; border: 1px solid var(--glass-border); border-radius: var(--radius); }
+  .feedback-item pre { overflow: auto; max-height: 360px; margin: 0; padding: 17px; color: var(--muted); font: 12px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fix-shot-wrap { margin:0; padding:0 17px 17px; background:var(--code-bg); }
+  .fix-shot-frame { position:relative; display:block; width:max-content; max-width:100%; overflow:hidden; border:1px solid var(--accent-fill); border-radius:10px; line-height:0; }
+  .fix-shot-frame:focus-visible { outline:2px solid var(--accent-fill); outline-offset:3px; }
+  .fix-shot { display:block; width:auto; max-width:100%; max-height:240px; height:auto; object-fit:contain; }
+  .screenshot-selection { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .screenshot-selection rect { fill:none; stroke:var(--accent-fill); stroke-width:2.5; }
+  .fix-shot-wrap figcaption { margin-top:7px; color:var(--muted); font:10px/1.5 var(--font-mono); }
   .note-line { display: block; margin-top: 1em; }
   .note-line:first-child { margin-top: 0; }
-  .fix-detail { color: var(--fix-text); font-weight: 600; }
+  .fix-detail { color: var(--text); font: 14px/1.6 var(--font-sans); }
+  .fix-detail strong { color: var(--fix-text); font-weight: 600; }
   .empty-state { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; text-align: center; }
   .empty-state p { margin: 11px 0 4px; color: var(--text); font-size: 16px; font-weight: 600; }
   .empty-state > span:last-child { font-size: 12px; }
   .empty-mark { width: 38px; height: 38px; display: grid; place-items: center; color: var(--text); background: var(--accent-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 22px; }
   .storage-note { margin: 34px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
-  .category-select { width: 100%; min-height: 44px; padding: 0 12px; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: 0.75rem; font: 600 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-shadow: inherit; cursor: pointer; }
-  .category-select option { color: #1b1b25; background: #fff; text-shadow: none; }
+  .category-select { width: 100%; min-height: 44px; padding: 0 12px; color: var(--text); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: var(--radius); font: 13px var(--font-sans); text-shadow: inherit; cursor: pointer; }
+  .category-select option { color: var(--text); background: var(--field-bg); text-shadow: none; }
   .category-select:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
   .folder-link { padding: 0; color: var(--pink-text); background: none; border: 0; font: inherit; font-weight: 600; text-decoration: underline; text-shadow: inherit; cursor: pointer; }
   .folder-link:hover { text-decoration-thickness: 2px; }
   .folder-link:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 3px; }
   @media (max-width: 620px) {
     .shell { padding: 0 20px 112px; }
-    .masthead { margin: 0 -20px; padding: 22px 20px 24px; }
-    .masthead::after { right: 20px; left: 20px; }
+    .masthead { margin: 0 -20px; padding: 22px 20px 0; }
     .header-actions { width: 100%; }
-    .header-actions .button { flex: 1 1 0; justify-content: center; padding-right: 0.75rem; padding-left: 0.75rem; }
+    .header-actions .button { justify-content: center; padding-right: 0.75rem; padding-left: 0.75rem; }
+    .header-actions .agent-button { flex: 1 1 auto; gap: 8px; }
     .brand-title { gap: 14px; }
-    .brand-logo { width: 140px; }
+    .brand-identity { width: 144px; }
+    .brand-tagline { font-size: 9px; }
     .title-group { flex-direction: column; gap: 4px; }
     h1 { font-size: 23px; }
   }
-  @media (prefers-reduced-transparency: reduce) {
-    .card, .button, #queue-status:not(:empty) { background: var(--solid-fill); }
+  @media (max-width: 390px) {
+    .item-heading { flex-wrap: wrap; }
+    .item-title { flex-basis: 100%; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
     .button:not(:disabled):hover { transform: none; }
   }
-  .handoff, .delete-fixes, .save-edit, .empty-mark { color: var(--accent-text); }
+  .delete-fixes, .save-edit, .empty-mark { color: var(--accent-text); }
+  html { scroll-behavior:smooth; scroll-padding-top:24px; }
+  .masthead { margin:24px 0 0; padding:24px; border:1px solid var(--glass-border); border-radius:24px; background:var(--glass-fill); }
+  .brand-identity { width:144px; }
+  .brand-title { gap:18px; }
+  .brand-tagline { font-size:9px; white-space:nowrap; }
+  .count { font-size:14px; }
+  .card,.feedback-item { border-radius:20px; box-shadow:none; }
+  .button { border-radius:var(--pinpoint-control-radius,11px); }
+  .button.pinpoint-action { min-height:46px; gap:9px; padding:10px 14px; border-radius:var(--pinpoint-control-radius,11px); font-size:12px; }
+  .button.pinpoint-action:not(.pinpoint-secondary) { color:var(--accent-text); background:var(--accent-fill); border-color:transparent; }
+  .button.pinpoint-action.pinpoint-secondary { color:var(--text); background:var(--button-fill); }
+  .button.pinpoint-action:not(.pinpoint-secondary):hover:not(:disabled) { background:var(--accent-fill-hover); }
+  #history-link { min-width:94px; text-decoration:none; }
+  .header-actions { flex-wrap:wrap; }
+  .item-number { border-radius:7px; font-size:12px; padding:4px 8px; }
+  .history-section { padding-top:32px; border-top:1px solid var(--glass-border); scroll-margin-top:24px; }
+  .history-section-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .section-eyebrow { margin:0 0 9px; color:var(--muted); font:10px var(--font-mono); letter-spacing:.06em; }
+  #history-title { margin:0; font-size:28px; font-weight:500; letter-spacing:-.04em; }
+  #history-title:focus { outline:2px solid var(--accent-fill); outline-offset:6px; border-radius:4px; }
+  #history-count { padding:4px 8px; border:1px solid var(--glass-border); border-radius:7px; color:var(--muted); font:12px var(--font-mono); vertical-align:middle; }
+  .history-guidance { max-width:700px; margin:15px 0 24px; color:var(--muted); font-size:12px; line-height:1.75; }
+  #history-status:not(:empty) { padding:12px 15px; border:1px solid var(--glass-border); border-radius:11px; background:var(--glass-fill); color:var(--text); font-size:12px; overflow-wrap:anywhere; }
+  #history-list { display:grid; gap:14px; }
+  .history-empty { margin:0; padding:24px; color:var(--muted); border:1px dashed var(--glass-border); border-radius:20px; font-size:13px; }
+  .history-batch { padding:0; overflow:hidden; }
+  .history-batch>summary { padding:20px; cursor:pointer; }
+  .history-batch>summary:focus-visible { outline:2px solid var(--accent-fill); outline-offset:-4px; border-radius:16px; }
+  .history-heading { display:inline-grid; gap:7px; margin-left:6px; vertical-align:middle; }
+  .history-heading>strong { font-size:14px; font-weight:600; }
+  .history-progress { color:var(--muted); font:11px/1.5 var(--font-mono); }
+  .history-batch-actions { display:flex; align-items:center; gap:16px; padding:0 20px 20px; }
+  .history-batch-actions>span { max-width:420px; color:var(--muted); font-size:11px; line-height:1.65; }
+  .history-fix { padding:20px; border-top:1px solid var(--glass-border); background:var(--code-bg); }
+  .history-fix-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .history-fix-heading code { min-width:0; overflow-wrap:anywhere; color:var(--muted); font:10px/1.5 var(--font-mono); }
+  .history-state { display:inline-block; padding:4px 7px; border:1px solid var(--glass-border); border-radius:6px; color:var(--muted); font-size:10px; }
+  .history-state[data-state="applied"] { color:var(--fix-text); }
+  .history-fix>p { margin:14px 0; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text); font-size:13px; line-height:1.65; }
+  .history-fix .fix-shot-wrap { padding:14px 0 0; }
+  :root[data-design="relay"][data-theme] { --font-sans:ui-monospace,"SFMono-Regular",Menlo,Monaco,Consolas,monospace; --font-mono:var(--font-sans); }
+  html[data-design="relay"] .pinpoint-action { text-transform:uppercase; font-weight:700; letter-spacing:-.025em; font-size:11px; }
+  html[data-design="relay"] .masthead { box-shadow:inset 0 0 0 3px var(--page-color); }
+  @media(max-width:620px) {
+    .masthead { margin:20px 0 0; padding:20px; }
+    .header-actions { width:100%; }
+    .header-actions .clear-inbox { order:3; flex-basis:100%; }
+    .header-actions .agent-button { min-width:0; flex:1; padding-inline:10px; font-size:11px; }
+    .brand-title { gap:8px; }
+    .brand-identity { width:144px; }
+    .brand-tagline { font-size:8px; }
+    .history-batch-actions { align-items:flex-start; flex-direction:column; }
+    .button.pinpoint-action { padding-inline:11px; }
+    .confirm-actions .button { flex:1; min-width:0; }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .history-batch>summary:hover .history-heading { transform:translateX(2px); }
+    .history-heading { transition:transform 150ms ease; }
+  }
 </style>

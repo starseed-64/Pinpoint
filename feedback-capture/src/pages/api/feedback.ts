@@ -1,37 +1,33 @@
 import type { APIRoute } from "astro";
 import { createHash, randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, readdir, rename, rm, stat, unlink, utimes, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { categories, retiredCategories } from "../../lib/categories.ts";
-import { inboxDirectory } from "../../lib/inbox.ts";
+import { inboxDirectory, isNoteFilename, projectDirectory, withInboxLock } from "../../lib/inbox.ts";
+import { screenshotSelection } from "../../lib/screenshot.ts";
+import manifest from "../../../extension/manifest.json" with { type: "json" };
 
 export const prerender = false;
 
 const pageIndexPath = resolve(inboxDirectory, ".touchup-pages.json");
+const sequencePath = resolve(inboxDirectory, ".pinpoint-sequences.json");
 const maxFeedbackBytes = 16_000;
 type Note = { name: string; content: string };
 const noteTypes = new Set<string>(categories.map((category) => category.name));
 const preservedTypes = new Set<string>([...noteTypes, ...retiredCategories]);
 // A screenshot shares its note's name, with a .png extension.
 const screenshotName = (noteName: string) => noteName.replace(/\.md$/, ".png");
-let inboxOperation: Promise<void> = Promise.resolve();
-
-function withInboxLock<T>(operation: () => Promise<T>) {
-  const current = inboxOperation.then(operation);
-  inboxOperation = current.then(() => undefined, () => undefined);
-  return current;
-}
 
 function isMissingFile(error: unknown) {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 function storageError(error: unknown) {
-  console.error("TouchUp could not access its feedback files.", error);
-  return Response.json({ error: "Could not access the saved bugs. Check the server logs and folder permissions." }, { status: 500 });
+  console.error("Pinpoint could not access its feedback files.", error);
+  return Response.json({ error: "Could not access the saved fixes. Check the server logs and folder permissions." }, { status: 500 });
 }
 
-// New notes carry their creation time in the filename; older notes fall back to their file time.
+// Legacy timestamp names retain their creation time; sequential names use the preserved file time.
 async function creationTime(name: string) {
   const stamped = /^fix-(\d{13})-/.exec(name);
   if (stamped) return Number(stamped[1]);
@@ -47,7 +43,7 @@ async function listFilenames() {
   try {
     const names = (await readdir(inboxDirectory)).filter((filename) => filename.endsWith(".md"));
     const times = new Map(await Promise.all(names.map(async (name) => [name, await creationTime(name)] as const)));
-    return names.sort((a, b) => (times.get(b)! - times.get(a)!) || b.localeCompare(a));
+    return names.sort((a, b) => (times.get(b)! - times.get(a)!) || b.localeCompare(a, undefined, { numeric: true }));
   } catch (error) {
     if (isMissingFile(error)) return [];
     throw error;
@@ -88,6 +84,47 @@ async function writeAtomicFile(path: string, content: string) {
   }
 }
 
+async function createNote(markdown: string, filenames: string[]) {
+  const projectName = Array.from(basename(projectDirectory).normalize("NFC").replace(/[^\p{L}\p{N}_.-]+/gu, "-")).slice(0, 40).join("");
+  if (!projectName) throw new Error("Cannot derive a project name from FEEDBACK_PROJECT_ROOT.");
+  const now = new Date();
+  const date = [now.getDate(), now.getMonth() + 1, now.getFullYear()].map((part) => String(part).padStart(2, "0")).join("-");
+  const prefix = `Fix-${projectName}-${date}-`;
+  const sequences: Record<string, number> = {};
+  try {
+    const stored: unknown = JSON.parse(await readFile(sequencePath, "utf8"));
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) throw new Error("The Pinpoint sequence index is not a JSON object.");
+    for (const [day, value] of Object.entries(stored)) {
+      if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Error("The Pinpoint sequence index contains an invalid counter.");
+      sequences[day] = value;
+    }
+  } catch (error) {
+    if (!isMissingFile(error)) throw error;
+  }
+  let sequence = sequences[date] ?? 0;
+  for (const name of filenames) {
+    if (!name.startsWith(prefix)) continue;
+    const match = /^(\d+)\.md$/.exec(name.slice(prefix.length));
+    if (!match) continue;
+    const value = Number(match[1]);
+    if (!Number.isSafeInteger(value)) throw new Error("An existing fix has an invalid sequence number.");
+    sequence = Math.max(sequence, value);
+  }
+  while (true) {
+    sequence++;
+    if (!Number.isSafeInteger(sequence)) throw new Error("The daily fix sequence is exhausted.");
+    const name = `${prefix}${String(sequence).padStart(3, "0")}.md`;
+    // Reserve the number before creating the note; deletion never frees a number.
+    await writeAtomicFile(sequencePath, JSON.stringify({ ...sequences, [date]: sequence }));
+    try {
+      await writeFile(resolve(inboxDirectory, name), markdown, { flag: "wx" });
+      return name;
+    } catch (error) {
+      if (!(error instanceof Error) || !("code" in error) || error.code !== "EEXIST") throw error;
+    }
+  }
+}
+
 function normalizePageRoute(rawUrl: string) {
   const url = new URL(rawUrl);
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
@@ -113,7 +150,7 @@ async function readPageIndex(notes: Note[]) {
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       storedIndex = parsed as Record<string, unknown>;
     } else {
-      throw new Error("The TouchUp page index is not a JSON object.");
+      throw new Error("The Pinpoint page index is not a JSON object.");
     }
   } catch (error) {
     if (!isMissingFile(error)) throw error;
@@ -218,7 +255,9 @@ export const GET: APIRoute = async ({ request }) => {
   const searchParams = new URL(request.url).searchParams;
   if (searchParams.has("health")) {
     return Response.json({
-      app: "TouchUp",
+      app: manifest.name,
+      extensionId: manifest.browser_specific_settings.gecko.id,
+      version: manifest.version,
       projectId: createHash("sha256").update(inboxDirectory).digest("hex"),
     }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -232,10 +271,19 @@ export const GET: APIRoute = async ({ request }) => {
     const pageIndex = await readPageIndex(notes);
     const hasMultiplePages = new Set(Object.values(pageIndex).filter(Boolean)).size > 1;
     const screenshots = new Set((await readdir(inboxDirectory).catch(() => [] as string[])).filter((filename) => filename.endsWith(".png")));
-    const items = notes.map(({ name, content }) => ({
-      name,
-      content: withPageMetadata(content, pageIndex[name], hasMultiplePages),
-      ...(screenshots.has(screenshotName(name)) ? { screenshot: true } : {}),
+    const items = await Promise.all(notes.map(async ({ name, content }) => {
+      let selection;
+      if (screenshots.has(screenshotName(name))) {
+        try {
+          selection = screenshotSelection(await readFile(resolve(inboxDirectory,screenshotName(name))));
+        } catch (error) {
+          if (!isMissingFile(error)) throw error;
+        }
+      }
+      return {
+        name,content:withPageMetadata(content,pageIndex[name],hasMultiplePages),
+        ...(screenshots.has(screenshotName(name)) ? {screenshot:true,...(selection ? {selection} : {})} : {}),
+      };
     }));
 
     return Response.json({ items }, { headers: { "Cache-Control": "no-store" } });
@@ -293,7 +341,6 @@ export const POST: APIRoute = async ({ request }) => {
     return Response.json({ error: "The page URL is invalid." }, { status: 400 });
   }
 
-  const filename = `fix-${Date.now()}-${randomUUID().slice(0, 8)}.md`;
   const visibleText = typeof element.text === "string" ? compactText(element.text, 120) : "";
   const attributes = element.attributes && typeof element.attributes === "object"
     ? element.attributes as Record<string, unknown>
@@ -313,7 +360,7 @@ export const POST: APIRoute = async ({ request }) => {
     await mkdir(inboxDirectory, { recursive: true });
     const notes = await readNotes(await listFilenames());
     const pageIndex = await readPageIndex(notes);
-    await writeFile(resolve(inboxDirectory, filename), markdown, { flag: "wx" });
+    const filename = await createNote(markdown, notes.map((note) => note.name));
     notes.push({ name: filename, content: markdown });
     pageIndex[filename] = pageRoute;
     await syncPageMetadata(notes, pageIndex);
@@ -323,7 +370,7 @@ export const POST: APIRoute = async ({ request }) => {
 
 export const PUT: APIRoute = async ({ request }) => {
   const filename = new URL(request.url).searchParams.get("name") ?? "";
-  if (!/^[\w.-]+\.md$/.test(filename)) {
+  if (!isNoteFilename(filename)) {
     return Response.json({ error: "Invalid feedback filename." }, { status: 400 });
   }
 
@@ -358,7 +405,7 @@ export const PUT: APIRoute = async ({ request }) => {
     const pageIndex = await readPageIndex(notes);
     const compacted = compactNoteContent(note.content);
     const fixLabel = /^\*\*Fix:\*\*[ \t]*/m.exec(compacted);
-    if (!fixLabel) return Response.json({ error: "This report has no fix section to edit." }, { status: 422 });
+    if (!fixLabel) return Response.json({ error: "This note has no fix section to edit." }, { status: 422 });
 
     let head = compacted.slice(0, fixLabel.index);
     if (nextType !== undefined) head = `${head.replace(/^\*\*Type:\*\*[^\n]*\n/m, "")}${nextType ? `**Type:** ${nextType}\n` : ""}`;
@@ -374,14 +421,14 @@ export const DELETE: APIRoute = async ({ request }) => withInboxLock(async () =>
   if (searchParams.get("all") === "1") {
     const filenames = await listFilenames();
     await Promise.all(filenames.map((filename) => unlink(resolve(inboxDirectory, filename))));
-    const pictures = (await readdir(inboxDirectory).catch(() => [] as string[])).filter((filename) => /^fix-[\w.-]+\.png$/.test(filename));
+    const pictures = (await readdir(inboxDirectory).catch(() => [] as string[])).filter((filename) => /^fix-[\p{L}\p{N}_.-]+\.png$/iu.test(filename));
     await Promise.all(pictures.map((filename) => rm(resolve(inboxDirectory, filename), { force: true })));
     await rm(pageIndexPath, { force: true });
     return Response.json({ deleted: filenames.length });
   }
 
   const filename = searchParams.get("name") ?? "";
-  if (!/^[\w.-]+\.md$/.test(filename)) {
+  if (!isNoteFilename(filename)) {
     return Response.json({ error: "Invalid feedback filename." }, { status: 400 });
   }
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { exec, execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,21 @@ import { promisify } from "node:util";
 import JSZip from "jszip";
 
 const run = promisify(exec);
+
+test("feedback stays ignored without excluding the portable TouchUp agent skill", async () => {
+  const root = await mkdtemp(join(tmpdir(), "touchup-skill-packaging-"));
+  try {
+    await promisify(execFile)("git", ["init", "--quiet", root]);
+    await copyFile(new URL("../../.gitignore", import.meta.url), join(root, ".gitignore"));
+    await promisify(execFile)("git", ["-C", root, "check-ignore", "TouchUp/fix-example.md"]);
+    await assert.rejects(promisify(execFile)("git", ["-C", root, "check-ignore", "feedback-capture/skills/touchup/SKILL.md"]), { code: 1 });
+    const skill = await readFile(new URL("../skills/touchup/SKILL.md", import.meta.url), "utf8");
+    assert.match(skill, /name: touchup/);
+    assert.match(skill, /\/TouchUp/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("packaging follows manifest version changes and preserves older release ZIPs", async () => {
   const root = await mkdtemp(join(tmpdir(), "touchup-packaging-test-"));
@@ -35,12 +50,12 @@ test("packaging follows manifest version changes and preserves older release ZIP
       await writeFile(manifestPath, JSON.stringify(manifest));
       await run("npm run package:firefox", { cwd: root });
       const filenames = await readdir(join(root, "artifacts"));
-      assert(filenames.includes(`TouchUp_v${version}.zip`));
-      const archive = await JSZip.loadAsync(await readFile(join(root, "artifacts", `TouchUp_v${version}.zip`)));
+      assert(filenames.includes(`Pinpoint_v${version}.zip`));
+      const archive = await JSZip.loadAsync(await readFile(join(root, "artifacts", `Pinpoint_v${version}.zip`)));
       assert.equal(JSON.parse(await archive.file("manifest.json").async("string")).version, version);
       assert(!filenames.includes("touchup-web-ui-feedback.zip"));
     }
-    assert.deepEqual((await readdir(join(root, "artifacts"))).sort(), versions.map((version) => `TouchUp_v${version}.zip`).sort());
+    assert.deepEqual((await readdir(join(root, "artifacts"))).sort(), versions.map((version) => `Pinpoint_v${version}.zip`).sort());
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -61,21 +76,26 @@ test("XPI naming uses the signed manifest and preserves bytes without overwritin
     archive.file("META-INF/test-signature", "unchanged bytes");
     const bytes = await archive.generateAsync({ type: "nodebuffer" });
     const source = join(root, "artifacts", "downloaded-addon.xpi");
-    const destination = join(root, "artifacts", "TouchUp_v1.0.0.xpi");
+    const destination = join(root, "artifacts", "Pinpoint_v1.0.0.xpi");
     await writeFile(source, bytes);
     const name = () => promisify(execFile)(process.execPath, ["scripts/name-firefox-xpi.mjs"], { cwd: root });
     await name();
     assert((await readFile(destination)).equals(bytes));
-    assert.deepEqual(await readdir(join(root, "artifacts")), ["TouchUp_v1.0.0.xpi"]);
+    assert.deepEqual(await readdir(join(root, "artifacts")), ["Pinpoint_v1.0.0.xpi"]);
     await writeFile(source, bytes);
     await name();
-    assert.deepEqual(await readdir(join(root, "artifacts")), ["TouchUp_v1.0.0.xpi"]);
+    assert.deepEqual(await readdir(join(root, "artifacts")), ["Pinpoint_v1.0.0.xpi"]);
     archive.file("META-INF/test-signature", "different bytes");
     const conflicting = await archive.generateAsync({ type: "nodebuffer" });
     await writeFile(source, conflicting);
     await assert.rejects(name(), (error) => error.stderr.includes("already contains a different package"));
     assert((await readFile(destination)).equals(bytes));
     assert((await readFile(source)).equals(conflicting));
+    archive.file("manifest.json", JSON.stringify({ ...manifest, name: "TouchUp", version: "0.1.3" }));
+    const legacy = await archive.generateAsync({ type: "nodebuffer" });
+    await writeFile(source, legacy);
+    await name();
+    assert((await readFile(join(root, "artifacts", "TouchUp_v0.1.3.xpi"))).equals(legacy), "historical TouchUp releases retain their original prefix");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -93,8 +113,9 @@ async function launcherFixture() {
     await mkdir(bin);
     await copyFile(new URL("../../TouchUp.command", import.meta.url), join(root, "TouchUp.command"));
     const version = "1.0.10";
-    await writeFile(join(capture, "extension", "manifest.json"), JSON.stringify({ version }));
-    const zip = join(capture, "artifacts", `TouchUp_v${version}.zip`);
+    const manifest = JSON.parse(await readFile(new URL("../extension/manifest.json", import.meta.url), "utf8"));
+    await writeFile(join(capture, "extension", "manifest.json"), JSON.stringify({ ...manifest, version }));
+    const zip = join(capture, "artifacts", `Pinpoint_v${version}.zip`);
     await writeFile(zip, "test package");
     for (const name of ["astro", "web-ext"]) await writeFile(join(tools, name), "", { mode: 0o755 });
     await writeFile(join(bin, "npm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TOUCHUP_TEST_LOG"\nif [ "$1" = "--version" ]; then printf "9.6.5\\n"; fi\n', { mode: 0o755 });
@@ -119,7 +140,8 @@ test("the launcher selects the manifest-versioned ZIP and builds without a signe
   const { root, zip, log, launch } = await launcherFixture();
   try {
     const { stdout } = await launch();
-    assert(stdout.includes(zip));
+    assert(stdout.includes("Load Temporary Add-on"), "unsigned installs are guided through Firefox's temporary load");
+    assert(await stat(zip).then(() => true, () => false), "the versioned ZIP is still prepared");
     const commands = await readFile(log, "utf8");
     assert(commands.includes("run build"));
     assert(commands.includes("start"));
@@ -129,10 +151,12 @@ test("the launcher selects the manifest-versioned ZIP and builds without a signe
   }
 });
 
-test("the launcher reuses only the requested project's TouchUp", { skip: process.platform === "win32" }, async (t) => {
+test("the launcher reuses only the requested project's Pinpoint and add-on identity", { skip: process.platform === "win32" }, async (t) => {
   const cases = [
     { name: "matching project", matches: true },
     { name: "matching relative feedback-root override", matches: true, feedbackRoot: "reports" },
+    { name: "another Pinpoint add-on for the same project", matches: false, sameProject: true, extensionId: "pointfix-ui-feedback@local" },
+    { name: "an outdated TouchUp build for this project", matches: false, sameProject: true, version: "1.0.9" },
     { name: "another project's TouchUp", matches: false },
     { name: "an unrelated HTTP service", matches: false, health: "<html>Not TouchUp</html>" },
     { name: "an older TouchUp without health support", matches: false, health: "" },
@@ -143,8 +167,10 @@ test("the launcher reuses only the requested project's TouchUp", { skip: process
       try {
         const inbox = resolve(root, "feedback-capture", scenario.feedbackRoot ?? "..", "TouchUp");
         const health = scenario.health ?? JSON.stringify({
-          app: "TouchUp",
-          projectId: createHash("sha256").update(scenario.matches ? inbox : `${inbox}-other`).digest("hex"),
+          app: "Pinpoint",
+          extensionId: scenario.extensionId ?? "touchup-ui-feedback@local",
+          version: scenario.version ?? "1.0.10",
+          projectId: createHash("sha256").update(scenario.matches || scenario.sameProject ? inbox : `${inbox}-other`).digest("hex"),
         });
         await writeFile(join(bin, "curl"), `#!/bin/sh
 case "$*" in
@@ -183,7 +209,7 @@ test("the launcher waits for project health before opening and uses the extensio
   try {
     const started = join(root, "started");
     const opened = join(root, "opened");
-    const health = JSON.stringify({ app: "TouchUp", projectId: createHash("sha256").update(join(root, "TouchUp")).digest("hex") });
+    const health = JSON.stringify({ app: "Pinpoint", extensionId: "touchup-ui-feedback@local", version: "1.0.10", projectId: createHash("sha256").update(join(root, "TouchUp")).digest("hex") });
     await writeFile(join(bin, "npm"), `#!/bin/sh
 printf '%s\\n' "$*" >> "$TOUCHUP_TEST_LOG"
 if [ "$1" = "--version" ]; then printf '9.6.5\\n'; fi
