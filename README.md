@@ -99,4 +99,4 @@ Everything stays on your computer. The extension talks only to the Queue on `127
 - [Runtime and API notes](feedback-capture/README.md)
 - [Design system](docs/STYLEGUIDE.md)
 
-Pinpoint was derived from [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint) and lives in this repository (`starseed-64/TouchUp`) for compatibility with existing installs. The name and artwork have not been independently trademark-cleared.
+Pinpoint lives at [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint). Some internal names (`TouchUp.command`, the `TouchUp/` notes folder, the `/TouchUp` skill command and the add-on ID) are kept so existing installs keep working. The name and artwork have not been independently trademark-cleared.

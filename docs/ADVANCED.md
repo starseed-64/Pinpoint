@@ -2,7 +2,7 @@
 
 New here? Start with the [README](../README.md). This page keeps the manual steps, the design-system summary and the developer commands.
 
-Pinpoint lives in [starseed-64/TouchUp](https://github.com/starseed-64/TouchUp). The project folder,
+Pinpoint lives in [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint). The project folder,
 `TouchUp.command`, `TouchUp/` feedback storage, `/TouchUp` command, and the
 Firefox add-on ID stay compatible with older installations.
 
@@ -161,9 +161,8 @@ The extension sends notes only to the loopback Queue at `127.0.0.1:4321`.
 It does not send website content to a remote service. **Send Queue To Agent** only opens
 VS Code with a short request; your coding agent reads the local notes under its own permissions.
 
-This project was derived from [Pinpoint](https://github.com/starseed-64/Pinpoint),
-source revision `d30d99d61ba2ce054ee64c2087a1d9bcbdbfc06d`. The original project
-and its feedback remain untouched. Its feedback data, Git history, and signed
-releases were not copied. This kit retains its separate TouchUp repository and
-Firefox add-on ID while using the selected Pinpoint brand. The brand name and
-supplied artwork have not been independently trademark-cleared.
+This repository continues the earlier Pinpoint releases (v1.1.x, kept in the Git history)
+and was developed as TouchUp before taking the Pinpoint name. It retains the TouchUp add-on
+ID `touchup-ui-feedback@local`, so a signed build must be submitted to that Mozilla entry, not
+the older Pinpoint/PointFix one. The brand name and supplied artwork have not been
+independently trademark-cleared.
