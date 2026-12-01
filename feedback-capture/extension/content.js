@@ -454,7 +454,7 @@
     saveButton.disabled = true;
     notice.textContent = "Saving to Queue…";
     try {
-      const result = await browser.runtime.sendMessage({
+      await browser.runtime.sendMessage({
         type: "SAVE_FEEDBACK",
         payload: {
           comment,

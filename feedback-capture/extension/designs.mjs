@@ -101,7 +101,10 @@ export function isRetiredAppearance(value) {
     && Number.isInteger(palette) && palette >= 0 && palette <= (design === "pebble" ? 3 : 2);
 }
 
-/** Upgrade removed layouts without losing a saved finalist's color choice. */
+/** Upgrade removed layouts and palettes without losing a saved finalist's color choice.
+ * @param {unknown} value
+ * @returns {Appearance|undefined}
+ */
 export function getAppearanceMigration(value) {
   if (isRetiredAppearance(value)) return curatedDefault;
   if (!value || typeof value !== "object") return undefined;
