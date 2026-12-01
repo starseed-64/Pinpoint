@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designWorlds, mainWorlds, mainAppearances, getAppearanceMigration, isAppearance, isRetiredAppearance, renderDesign } from "../extension/designs.mjs";
+import { designWorlds, mainWorlds, mainAppearances, activePalettes, getAppearanceMigration, isAppearance, isRetiredAppearance, renderDesign } from "../extension/designs.mjs";
 
 function luminance(hex) {
   const c = hex.slice(1).match(/../g).map(value=>parseInt(value,16)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
@@ -40,8 +40,14 @@ test("only the four final themes remain, each with a dark and a bright palette",
   assert.deepEqual(designWorlds.map(world => world.id),["vector","relay","tally","minimal"]);
   assert.deepEqual(mainAppearances.map(appearance => appearance.design),["vector","relay","tally","minimal"]);
   for (const world of designWorlds) {
-    assert.deepEqual([...new Set(world.themes.map(theme => theme.scheme))].sort(), ["dark", "light"], `${world.name} needs both a dark and a bright theme`);
+    assert.deepEqual([...new Set(activePalettes(world).map(({theme}) => theme.scheme))].sort(), ["dark", "light"], `${world.name} needs both a dark and a bright theme`);
   }
+  assert.deepEqual(Object.fromEntries(designWorlds.map(world => [world.id, activePalettes(world).map(({theme}) => theme.name)])),{
+    vector:["Ink / Pink","Porcelain"],
+    relay:["Chalk / Green","Phosphor"],
+    tally:["Ink / Hot Pink","Paper / Pink"],
+    minimal:["Ink / Hot Pink","Paper / Pink"],
+  });
   assert.deepEqual(designWorlds.find(world => world.id === "tally").layouts.map(layout => layout.name),["Solid pair","Outline send","Soft send","Inverse send","Panel send"]);
 });
 
@@ -73,8 +79,8 @@ test("Vector and Relay share one compact composition and migrate previous layout
   assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay","tally","minimal"]);
   for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) {
     assert.equal(world.layouts.length,1);
-    for (const layout of [1,2]) for (let palette=0;palette<world.themes.length;palette++) {
-      assert.deepEqual(getAppearanceMigration({design:world.id,layout,palette}),{design:world.id,layout:0,palette});
+    for (const layout of [1,2]) for (const {index} of activePalettes(world)) {
+      assert.deepEqual(getAppearanceMigration({design:world.id,layout,palette:index}),{design:world.id,layout:0,palette:index});
     }
     for (const invalid of [{design:world.id,layout:3,palette:0},{design:world.id,layout:1,palette:99}]) {
       assert.equal(getAppearanceMigration(invalid),undefined);
@@ -93,12 +99,23 @@ test("Vector and Relay share one compact composition and migrate previous layout
   }
 });
 
+test("removed palettes migrate to the nearest remaining one and can no longer be selected", () => {
+  for (const [design,removed,replacement] of [["vector",1,0],["relay",1,3],["relay",2,0],["tally",2,0],["minimal",2,0]]) {
+    assert.equal(isAppearance({design,layout:0,palette:removed}),false,`${design}/${removed} is retired`);
+    assert.deepEqual(getAppearanceMigration({design,layout:0,palette:removed}),{design,layout:0,palette:replacement});
+  }
+  assert.deepEqual(mainAppearances.find(appearance => appearance.design === "relay"),{design:"relay",layout:0,palette:3},"Relay opens in the Phosphor terminal");
+  assert.equal(getAppearanceMigration({design:"vector",layout:0,palette:0}),undefined,"valid choices are left alone");
+});
+
 test("Tally leads with the count and styles Send Queue To Agent differently from capture in each layout", () => {
   const tally = designWorlds.find(world => world.id === "tally");
   for (let layout = 0; layout < tally.layouts.length; layout++) {
     const html = renderDesign({design:"tally",layout,palette:0},{mode:"ready",count:5,guidance:"",host:"example.test",pageTitle:"Example",shortcut:"⌥⇧P"});
     assert(html.includes(`tally-${String.fromCharCode(97+layout)}`));
     assert(html.includes('>05</strong>') && html.includes("in Queue"));
+    assert(html.includes('aria-label="Send Queue To Agent"') && html.includes("<span>Send Queue</span>"), "the visible label is the short Send Queue");
+    assert(/<div class="agent-connection" hidden>/.test(html), "the connected status is not shown");
     assert(html.includes('aria-label="Add Pin"') && html.includes('class="target"'), "capture uses the select icon, not a plus");
     assert(html.includes("Shortcut: <span>⌥ + ⇧ + P</span>"));
     assert(!html.includes('M12 5v14M5 12h14'), "no plus icon remains");
@@ -123,7 +140,8 @@ test("handoff and agent status use the same names in every layout", () => {
       assert(!/Queue ready|Queue offline/.test(html), `${world.name}/${layout} no longer calls the agent a Queue`);
       for (const [, label, body] of html.matchAll(/<button[^>]*data-action="send"[^>]*aria-label="([^"]*)"[^>]*>(.*?)<\/button>/g)) {
         assert.equal(label, "Send Queue To Agent", `${world.name}/${layout} accessible handoff name`);
-        assert(["", "Send Queue To Agent"].includes(strip(body)), `${world.name}/${layout} visible handoff text is "${strip(body)}"`);
+        const expected = ["tally","minimal"].includes(world.id) ? "Send Queue" : "Send Queue To Agent";
+        assert(["", expected].includes(strip(body)), `${world.name}/${layout} visible handoff text is "${strip(body)}"`);
       }
     }
   }

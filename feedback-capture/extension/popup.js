@@ -153,6 +153,7 @@ async function refreshCount() {
 }
 
 async function retryConnection() {
+  if (designContext.mode === "ready") return;
   message.textContent = "";
   try {
     if (!inboxAccess) inboxAccess = await browser.permissions.request({ origins: inboxOrigins });
@@ -188,7 +189,7 @@ loadTheme();
 loadSettings().then((settings) => applyTooltipDelay(settings.tooltipDelay));
 browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
   if (tab?.url) designContext.host = new URL(tab.url).hostname || "Active page";
-  designContext.pageTitle = tab?.title || "Your active page";
+  designContext.pageTitle = tab?.title?.trim() || designContext.host;
   renderAppearancePopup();
 }).catch(error => console.error("Pinpoint could not read active-page context.", error));
 

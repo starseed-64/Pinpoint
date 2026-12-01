@@ -2,10 +2,10 @@
 import icon from "../../extension/pinpoint-icon-32.png?url";
 import { basename } from "node:path";
 import { projectDirectory } from "../lib/inbox.ts";
-import { mainWorlds } from "../../extension/designs.mjs";
+import { mainWorlds, activePalettes } from "../../extension/designs.mjs";
 const projectName = basename(projectDirectory);
 const layoutCount = mainWorlds.reduce((total, world) => total + world.layouts.length, 0);
-const paletteCount = mainWorlds.reduce((total, world) => total + world.themes.length, 0);
+const paletteCount = mainWorlds.reduce((total, world) => total + activePalettes(world).length, 0);
 ---
 <!doctype html>
 <html lang="en">

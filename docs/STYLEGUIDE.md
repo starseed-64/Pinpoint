@@ -127,29 +127,34 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Four final themes and cohesive Queue (v0.1.14)
+## Four final themes and cohesive Queue (v0.1.15)
 
 **Vector / Pink**, **Relay / Green**, **Tally / Count first** and **Minimal / Balanced**
 are the four themes. All share a 24px rounded shell, a square gear, a large clickable
-Queue count, connection status, **Send Queue To Agent**, a shortcut hint and dark and
-bright palettes. The Pinpoint logo sits 3px in from the left edge in every theme.
+Queue count, **Send Queue To Agent**, and dark and bright palettes. The settings gear is
+32px, the Pinpoint logo sits 3px in from the left edge, and the shortcut is the first
+section in both settings screens.
 
 Vector and Relay use the compact 380 x 234 reference composition: count beside
-connection/page context, then **Add Pin** and **Send Queue To Agent**. The status and
-page labels share one type size, weight and 8px icon, matching the button labels.
+connection status and the current page's title (one line, ending in an ellipsis when it
+is too long, with a globe icon), then **Add Pin** and **Send Queue To Agent**. The status
+and page labels share one type size and weight, matching the button labels. "Agent
+Connected" is informational, not a button; it only becomes a retry button when offline.
 Relay is a retro terminal: monospace throughout, a `> PINPOINT_` prompt, `[ok]`/`[!!]`
 status tags, a `$` before the page, a block cursor after the count, faint scanlines and,
 on dark palettes, a soft phosphor glow. The words themselves never change; the prompts
-are drawn by CSS. Its fourth palette, Phosphor, is black with green type.
+are drawn by CSS. Its palettes are Chalk / Green (bright) and Phosphor (dark, black with green type and
+visible scanlines), which is the default.
 
-Tally is a 340 x 380 centered column: wordmark and gear, an 88px light count with
-"in Queue" and the status beneath it, **Add Pin** and **Send Queue To Agent** side by
-side (the longer label wraps to two lines), and a shortcut line. Its five layouts are
+Tally is a 340px centered column: wordmark and gear, an 88px light count with
+"in Queue", **Add Pin** and **Send Queue** side by side, and a shortcut line. Tally and
+Minimal show no "Agent Connected" line; the status only appears (and the popup grows)
+when the Queue is offline. The accessible name is still "Send Queue To Agent". Its five layouts are
 five Send button styles, chosen under **Settings → Send button style**: *Solid pair*,
 *Outline send*, *Soft send*, *Inverse send* and *Panel send*. The Queue's own send
 button follows the chosen style.
 
-Minimal is a 380 x 276 two-column composition: the count and status on the left,
+Minimal is a 380px two-column composition: the count and status on the left,
 **Add Pin** above **Send Queue To Agent** on the right, and the shortcut centered below.
 
 Controls in Tally and Minimal have 14px corners. Select Element and Add Pin use the
@@ -163,11 +168,17 @@ through the toolbar popup itself depends on Firefox and the operating system.
 
 Tooltips are the native hover tooltips on every control. The status reads "Your local
 Queue is connected to your Agent" when connected, and the recovery advice when offline.
+Only the palettes still offered are listed: Vector (Ink / Pink, Porcelain), Relay
+(Chalk / Green, Phosphor), Tally and Minimal (Ink / Hot Pink, Paper / Pink). Saved
+selections of removed palettes move to the nearest remaining one.
+
 Hovering the Queue count draws the same rounded highlight as the gear; the label is
 never underlined. The popup never shows a scrollbar.
 
-Saving a fix covers the capture panel with an animated checkmark (a disc that zooms
-in, a drawn tick and one soft ring) before it closes.
+Saving a fix shrinks the capture panel around its centre into a small card (a quick
+spring, about 300ms) while the form fades out, then plays an animated checkmark (a disc
+that zooms in, a drawn tick and one soft ring) and a brief "Added to your Queue" before
+the card fades away. No "Saved to Queue as …" message is shown.
 
 Motion is one simple language: a slight zoom (about 3% on hover and keyboard focus,
 a small press-in on click, a quick zoom-in when the count changes). Nothing loops or

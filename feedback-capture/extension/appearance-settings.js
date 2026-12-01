@@ -4,7 +4,7 @@
   try {
     const library = await designReady;
     replaceMarkup(container, `<fieldset class="appearance-setting"><legend>Design studio</legend>
-      <label for="design-choice">Interface</label><select id="design-choice">${library.mainWorlds.map(world => `<option value="${world.id}">${world.name} · ${({vector:"Pink",relay:"Green",tally:"Count first",minimal:"Balanced"})[world.id]}</option>`).join("")}</select>
+      <label for="design-choice">Interface</label><select id="design-choice">${library.mainWorlds.map(world => `<option value="${world.id}">${world.name}${({relay:" · Green",tally:" · Count first",minimal:" · Balanced"})[world.id] || ""}</option>`).join("")}</select>
       <label for="layout-choice" id="layout-label">Layout</label><select id="layout-choice"></select>
       <fieldset class="palette-setting"><legend>Color theme</legend><div id="design-palettes"></div></fieldset>
       <fieldset class="palette-setting"><legend>Frame</legend><div id="frame-choice"></div></fieldset>
@@ -22,7 +22,7 @@
       layout.value = String(currentAppearance.layout);
       container.querySelector("#layout-label").textContent = world?.id === "tally" ? "Send button style" : "Layout";
       layout.disabled = !world || world.layouts.length === 1;
-      replaceMarkup(palettes, world ? world.themes.map((theme,index) => `<label class="palette-option"><input name="design-palette" type="radio" value="${index}"${index === currentAppearance.palette ? " checked" : ""}><span><i aria-hidden="true" style="--swatch-bg:${theme.bg};--swatch-accent:${theme.accent}"></i>${theme.scheme === "light" ? "Light" : "Dark"} · ${theme.name}</span></label>`).join("") : '<p class="setting-status">Use the Classic theme controls below.</p>');
+      replaceMarkup(palettes, world ? library.activePalettes(world).map(({theme,index}) => `<label class="palette-option"><input name="design-palette" type="radio" value="${index}"${index === currentAppearance.palette ? " checked" : ""}><span><i aria-hidden="true" style="--swatch-bg:${theme.bg};--swatch-accent:${theme.accent}"></i>${theme.scheme === "light" ? "Light" : "Dark"} · ${theme.name}</span></label>`).join("") : '<p class="setting-status">Use the Classic theme controls below.</p>');
       const frame = document.documentElement.dataset.frame || "outline";
       replaceMarkup(frames, [["outline","Outline","Crisp, solid frame"],["glass","Glass","Soft, translucent, frosted"]].map(([value,name,hint]) => `<label class="palette-option"><input name="design-frame" type="radio" value="${value}"${value === frame ? " checked" : ""}><span><i aria-hidden="true" class="frame-swatch" data-frame-swatch="${value}"></i>${name} · ${hint}</span></label>`).join(""));
       const legacy = document.querySelector(".theme-setting");

@@ -39,21 +39,22 @@
       .notice { min-height:16px; margin:9px 0 0; color:var(--fg); font-size:12px; }
       .panel[data-frame="glass"] { background:color-mix(in srgb,var(--panel-bg),transparent 28%); -webkit-backdrop-filter:blur(26px) saturate(1.7); backdrop-filter:blur(26px) saturate(1.7); border-color:color-mix(in srgb,var(--fg),transparent 84%); border-radius:18px; box-shadow:inset 0 1px 0 color-mix(in srgb,#fff,transparent 68%),0 22px 56px #0000004a; }
       .panel[data-frame="glass"] textarea, .panel[data-frame="glass"] select { background:color-mix(in srgb,var(--field-bg),transparent 40%); }
-      .done { position:absolute; inset:0; z-index:3; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; border-radius:inherit; background:var(--panel-bg); color:var(--fg); text-align:center; }
+      .done { position:absolute; inset:0; z-index:3; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; border-radius:inherit; background:var(--panel-bg); color:var(--fg); text-align:center; }
       .panel[data-frame="glass"] .done { background:color-mix(in srgb,var(--panel-bg),transparent 12%); }
       .done[data-show] { display:flex; }
-      .done svg { width:84px; height:84px; overflow:visible; }
+      .done svg { width:64px; height:64px; overflow:visible; }
+      .panel[data-saved] > :not(.done) { opacity:0; pointer-events:none; }
       .done-disc { fill:var(--accent); transform-origin:26px 26px; }
       .done-tick { fill:none; stroke:var(--accent-text); stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:34; stroke-dashoffset:0; }
       .done-ring { fill:none; stroke:var(--accent); stroke-width:1.5; opacity:0; transform-origin:26px 26px; }
       .done p { margin:0; font:600 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
-      .done small { display:block; margin-top:3px; color:var(--muted); font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
       @media (prefers-reduced-motion: no-preference) {
-        .done[data-show] { animation:done-in 160ms ease-out; }
-        .done[data-show] .done-disc { animation:done-disc 420ms cubic-bezier(.2,.9,.25,1.25) both; }
-        .done[data-show] .done-tick { animation:done-tick 340ms 200ms cubic-bezier(.65,0,.35,1) both; }
-        .done[data-show] .done-ring { animation:done-ring 620ms 260ms ease-out both; }
-        .done[data-show] p { animation:done-text 300ms 380ms ease-out both; }
+        .panel[data-saved] > :not(.done) { transition:opacity 100ms ease-out; }
+        .done[data-show] { animation:done-in 140ms 90ms ease-out both; }
+        .done[data-show] .done-disc { animation:done-disc 380ms 150ms cubic-bezier(.2,.9,.25,1.25) both; }
+        .done[data-show] .done-tick { animation:done-tick 300ms 320ms cubic-bezier(.65,0,.35,1) both; }
+        .done[data-show] .done-ring { animation:done-ring 560ms 360ms ease-out both; }
+        .done[data-show] p { animation:done-text 260ms 440ms ease-out both; }
         @keyframes done-in { from { opacity:0; } to { opacity:1; } }
         @keyframes done-disc { 0% { transform:scale(.3); opacity:0; } 60% { transform:scale(1.12); opacity:1; } 100% { transform:scale(1); } }
         @keyframes done-tick { from { stroke-dashoffset:34; } to { stroke-dashoffset:0; } }
@@ -76,7 +77,7 @@
       <textarea id="feedback-note" maxlength="5000" placeholder="What happened, and what should change?"></textarea>
       <div class="actions"><button class="cancel" type="button">Cancel</button><button class="save" type="button">Save to Queue</button></div>
       <p class="notice" role="status"></p>
-      <div class="done" aria-hidden="true"><svg viewBox="0 0 52 52"><circle class="done-ring" cx="26" cy="26" r="24"/><circle class="done-disc" cx="26" cy="26" r="24"/><path class="done-tick" d="M15 27.5 22.5 35 37.5 18.5"/></svg><p>Added to your Queue<small>Select the next element, or send the batch.</small></p></div>
+      <div class="done" aria-hidden="true"><svg viewBox="0 0 52 52"><circle class="done-ring" cx="26" cy="26" r="24"/><circle class="done-disc" cx="26" cy="26" r="24"/><path class="done-tick" d="M15 27.5 22.5 35 37.5 18.5"/></svg><p>Added to your Queue</p></div>
     </section>`;
   document.documentElement.append(host);
   const outline = shadow.querySelector(".outline");
@@ -198,6 +199,7 @@
   }
 
   function positionPanel(rect) {
+    if (panel.hasAttribute("data-saved")) return;
     const margin = 16;
     const gap = 12;
     const { width, height } = panel.getBoundingClientRect();
@@ -420,6 +422,28 @@
 
   shadow.querySelector(".cancel").addEventListener("click", cleanup);
 
+  /** Shrinks the panel around its centre into a small card, then plays the checkmark. */
+  function showSavedConfirmation() {
+    const from = panel.getBoundingClientRect();
+    const width = 224, height = 156;
+    const to = { left: from.left + (from.width - width) / 2, top: from.top + (from.height - height) / 2, width, height };
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panel.scrollTop = 0;
+    panel.setAttribute("data-saved", "");
+    Object.assign(panel.style, { overflow: "hidden", maxHeight: "none", left: `${to.left}px`, top: `${to.top}px`, width: `${width}px`, height: `${height}px` });
+    shadow.querySelector(".done").setAttribute("data-show", "");
+    if (!reduced) {
+      panel.animate(
+        [{ left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` }, {}],
+        { duration: 300, easing: "cubic-bezier(.3,1.25,.4,1)" },
+      );
+      window.setTimeout(() => {
+        if (!disposed) panel.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.94)" }], { duration: 160, easing: "ease-in", fill: "forwards" });
+      }, 1250);
+    }
+    savedTimer = window.setTimeout(cleanup, reduced ? 1200 : 1420);
+  }
+
   saveButton.addEventListener("click", async () => {
     const comment = note.value.trim();
     if (!comment) {
@@ -442,11 +466,8 @@
         },
       });
       if (disposed) return;
-      notice.textContent = `Saved to Queue as ${result.name}`;
-      saveButton.textContent = "Saved to Queue";
-      panel.scrollTop = 0;
-      shadow.querySelector(".done").setAttribute("data-show","");
-      savedTimer = window.setTimeout(cleanup, 1500);
+      notice.textContent = "";
+      showSavedConfirmation();
     } catch (error) {
       if (disposed) return;
       notice.textContent = error.message ?? "Could not reach Queue.";

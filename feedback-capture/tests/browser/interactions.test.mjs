@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { firefox } from "playwright";
-import { designWorlds, mainWorlds, mainAppearances, curatedDefault } from "../../extension/designs.mjs";
+import { designWorlds, mainWorlds, mainAppearances, activePalettes, curatedDefault } from "../../extension/designs.mjs";
 import { handoffText } from "../../extension/handoff.mjs";
 
 const manifest = JSON.parse(await readFile(new URL("../../extension/manifest.json", import.meta.url), "utf8"));
@@ -248,7 +248,7 @@ test("the design studio builds every layout and palette with working actions and
   const layoutFailures=[];
   for (const world of designWorlds) {
     for (let layout=0;layout<world.layouts.length;layout++) {
-      for (let palette=0;palette<world.themes.length;palette++) {
+      for (const {index:palette} of activePalettes(world)) {
         await page.locator("#open-settings").click();
         await page.locator("#design-choice").selectOption(world.id);
         if (world.layouts.length > 1) await page.locator("#layout-choice").selectOption(String(layout));
@@ -292,7 +292,7 @@ test("the design studio builds every layout and palette with working actions and
   const reopened = await popupPage(t,true,"popup.html",{appearance:stored});
   const lastWorld = designWorlds.at(-1);
   assert.equal(await reopened.locator(".p").getAttribute("data-world"),lastWorld.id);
-  assert.equal(await reopened.locator("html").evaluate(root=>getComputedStyle(root).getPropertyValue("--bg")),lastWorld.themes.at(-1).bg);
+  assert.equal(await reopened.locator("html").evaluate(root=>getComputedStyle(root).getPropertyValue("--bg")),activePalettes(lastWorld).at(-1).theme.bg);
   await page.route("**/api/feedback?count=1",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({count:9999999})}));
   for (const world of designWorlds) for (let layout=0;layout<world.layouts.length;layout++) {
     await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:world.id,layout,palette:0});
@@ -300,13 +300,13 @@ test("the design studio builds every layout and palette with working actions and
     assert.equal(await page.locator(".p").evaluate(root=>root.scrollWidth<=root.clientWidth+1),true,`${world.name}/${layout} retains a bounded layout for large batches`);
     assert.equal(await page.locator('[data-action="queue"]').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true,`${world.name}/${layout} retains an unclipped counter`);
     await page.setViewportSize({width:world.layouts[layout].w,height:600});
-    await page.locator("#connection-indicator").hover();
+    if (await page.locator("#connection-indicator").isVisible()) await page.locator("#connection-indicator").hover();
     const help=await page.locator("#connection-help").evaluate(tip=>{
       const bounds=document.querySelector(".p").getBoundingClientRect();
       const box=tip.getBoundingClientRect();
-      return {inside:box.width>0&&box.left>=bounds.left-1&&box.right<=bounds.right+1&&box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1,tip:[box.left,box.top,box.right,box.bottom],bounds:[bounds.left,bounds.top,bounds.right,bounds.bottom]};
+      return {inside:box.left>=bounds.left-1&&box.right<=bounds.right+1&&box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1,tip:[box.left,box.top,box.right,box.bottom],bounds:[bounds.left,bounds.top,bounds.right,bounds.bottom]};
     });
-    assert.equal(help.inside,true,`${world.name}/${layout} keeps connection help inside its actual popup width: ${JSON.stringify(help)}`);
+    assert.equal(help.inside,true,`${world.name}/${layout} keeps its hidden connection help inside the popup: ${JSON.stringify(help)}`);
     await page.mouse.move(0,599);
   }
 });
@@ -319,17 +319,17 @@ test("Vector and Relay match the reference grid, retain rounded controls, and ha
   await page.route("**/api/feedback?count=1",route=>route.fulfill({json:{count}}));
   await page.evaluate(()=>{
     designContext.host="a-very-long-project-name.preview.example.test";
-    designContext.pageTitle="Your active project";
+    designContext.pageTitle="A very long page title that keeps going well past the end of the line";
   });
   let referenceGeometry;
-  for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) for (let palette=0;palette<world.themes.length;palette++) {
+  for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) for (const {index:palette} of activePalettes(world)) {
     await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:world.id,layout:0,palette});
     for (count of [0,1,5,9999999]) {
       await page.evaluate(()=>refreshCount());
       assert.equal(await page.locator(".reference-count").getAttribute("aria-label"),`Queue (${count} fixes)`);
       assert.equal(await page.locator(".reference-count strong").textContent(),count>99?"99+":String(count).padStart(2,"0"));
       assert.equal(await page.locator(".reference-send").isDisabled(),count===0);
-      assert.equal(await page.locator(".reference-host").textContent(),"a-very-long-project-name.preview.example.test");
+      assert.equal(await page.locator(".reference-host").textContent(),"A very long page title that keeps going well past the end of the line");
       const geometry=await page.locator(".reference-popup").evaluate(root=>{
         const bounds=root.getBoundingClientRect();
         const box=selector=>{const b=root.querySelector(selector).getBoundingClientRect();return {x:b.x-bounds.x,y:b.y-bounds.y,w:b.width,h:b.height};};
@@ -437,7 +437,7 @@ test("Tally offers five Send Queue To Agent styles that stay visibly different f
     return {background:style.backgroundColor,shadow:style.boxShadow,color:style.color};
   });
   const tally=designWorlds.find(world=>world.id==="tally");
-  for (let palette=0;palette<tally.themes.length;palette++) for (let layout=0;layout<tally.layouts.length;layout++) {
+  for (const {index:palette} of activePalettes(tally)) for (let layout=0;layout<tally.layouts.length;layout++) {
     await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:"tally",layout,palette});
     assert.equal(await page.locator(".tally-count strong").textContent(),"05");
     assert.equal((await page.locator(".tally-shortcut").textContent()).trim(),"Shortcut: ⌥ + ⇧ + P");
@@ -469,13 +469,14 @@ test("the live design playground picks real elements and saves separate fixes in
   for(const [index,world]of designWorlds.entries()){
     await page.locator(`.world-picker [data-design="${world.id}"]`).click();
     await popup.locator(`.p[data-world="${world.id}"]`).waitFor();
-    await settings.locator('input[name="design-palette"][value="2"]').check();
+    const lastPalette=activePalettes(world).at(-1).index;
+    await settings.locator(`input[name="design-palette"][value="${lastPalette}"]`).check();
     await popup.locator('[data-action="pin"]').first().click();
     await page.locator(".stage-content.selecting").waitFor();
     const canvas=page.frames().find(frame=>frame.url().endsWith("/canvas.html"));
     await canvas.locator("#create-project").click();
     await canvas.waitForFunction(()=>window.captureShadow&&!window.captureShadow.querySelector(".panel").hidden);
-    await canvas.waitForFunction(accent=>window.captureShadow.querySelector(".panel").style.getPropertyValue("--accent")===accent,world.themes[2].accent);
+    await canvas.waitForFunction(accent=>window.captureShadow.querySelector(".panel").style.getPropertyValue("--accent")===accent,world.themes[lastPalette].accent);
     const textarea=(await canvas.evaluateHandle(()=>window.captureShadow.querySelector("textarea"))).asElement();
     await textarea.fill(`${world.name}: Give this real element more breathing room.`);
     const save=(await canvas.evaluateHandle(()=>window.captureShadow.querySelector(".save"))).asElement();
@@ -513,7 +514,7 @@ test("only the four final themes remain; retired choices migrate persistently an
   assert.equal(await (await captureControl(capture,".panel")).evaluate(panel=>panel.style.getPropertyValue("--accent")),mainWorlds[0].themes[0].accent);
   const previous = await popupPage(t,true,"popup.html",{appearance:{design:"relay",layout:2,palette:2}});
   await previous.locator(".reference-popup").waitFor();
-  assert.deepEqual(await previous.evaluate(()=>window.stored.appearance),{design:"relay",layout:0,palette:2});
+  assert.deepEqual(await previous.evaluate(()=>window.stored.appearance),{design:"relay",layout:0,palette:0});
   await writeFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),JSON.stringify({design:"vector",layout:1,palette:2}));
   assert.deepEqual(await (await fetch(`${baseUrl}/api/appearance`)).json(),{design:"vector",layout:0,palette:2});
 });
@@ -721,7 +722,7 @@ test("Queue screenshot previews are bounded and their selection outlines follow 
   }
   const original=await readFile(join(projectRoot,"TouchUp",names[0].replace(/\.md$/, ".png")));
   await page.goto(baseUrl);
-  for(const world of mainWorlds)for(let palette=0;palette<world.themes.length;palette++) {
+  for(const world of mainWorlds)for(const {index:palette} of activePalettes(world)) {
     await fetch(`${baseUrl}/api/appearance`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({design:world.id,layout:0,palette})});
     await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
     const accent=world.themes[palette].accent;
@@ -866,6 +867,15 @@ test("saving a fix plays a checkmark confirmation, and reduced motion shows it w
         covers: Math.abs(done.getBoundingClientRect().width - window.captureShadow.querySelector(".panel").getBoundingClientRect().width) <= 3,
       };
     });
+    await page.waitForTimeout(reducedMotion === "reduce" ? 50 : 650);
+    const card = await page.evaluate(() => {
+      const panel = window.captureShadow.querySelector(".panel");
+      const box = panel.getBoundingClientRect();
+      return { width: Math.round(box.width), height: Math.round(box.height), notice: window.captureShadow.querySelector(".notice").textContent, saved: panel.hasAttribute("data-saved"), formVisible: getComputedStyle(window.captureShadow.querySelector("textarea")).opacity !== "0" };
+    });
+    assert.deepEqual([card.width, card.height], [224, 156], "the panel shrinks to a compact card around the checkmark");
+    assert.equal(card.notice, "", "no Saved to Queue as … message is shown");
+    assert.equal(card.formVisible, false, "the form fades away");
     assert.equal(state.display, "flex");
     assert.match(state.text, /Added to your Queue/);
     assert.equal(state.covers, true, "the confirmation covers the whole panel");
@@ -937,7 +947,7 @@ test("popup status uses the native hover tooltip, counts highlight like the gear
     assert.equal(metrics.live.size, metrics.project.size, `${design}: status and page share a type size`);
     assert.equal(metrics.live.weight, metrics.project.weight, `${design}: ${JSON.stringify(metrics)}`);
     assert.equal(metrics.live.size, metrics.button, `${design}: they match the button labels`);
-    if (design === "vector") assert.deepEqual(metrics.live.icon, metrics.project.icon, "status and page icons are the same size");
+    if (design === "vector") assert.deepEqual([metrics.live.icon, metrics.project.icon], [["10px", "10px"], ["14px", "14px"]], "status dot and globe are larger than before");
   }
 });
 
@@ -1226,7 +1236,7 @@ test("the compact Pinpoint popup counts fixes, sends the full batch, and preserv
   await page.locator("#settings-view").waitFor({ state: "visible" });
   assert.equal(await page.locator("#main-view").isHidden(), true);
   assert.equal(await page.locator("#settings-view #connection-status").count(), 0, "settings do not duplicate the main status");
-  assert.deepEqual(await page.locator("#settings-view").evaluate((view) => [...view.querySelectorAll("legend, h2")].map((heading) => heading.textContent)), ["Design studio", "Color theme", "Frame", "Theme", "Shortcut"], "design and color choices come before the shortcut");
+  assert.deepEqual(await page.locator("#settings-view").evaluate((view) => [...view.querySelectorAll("legend, h2")].map((heading) => heading.textContent)), ["Shortcut", "Design studio", "Color theme", "Frame", "Theme"], "the shortcut comes first, then design, color and frame choices");
   assert.equal(await page.locator("#settings-view").isVisible(), true);
   await page.getByRole("radio", { name: "Light" }).check();
   await page.getByText("Theme synced with Queue.", { exact: true }).waitFor();
@@ -1486,4 +1496,57 @@ test("Queue headers align around the separator, share the popup's handoff style,
   assert.notEqual(after, before);
   const [red, green, blue] = after.match(/\d+/g).map(Number);
   assert(red > green * 1.5 && green > red * .35 && blue < red * .75, "removal uses a legible rose-red rather than the pink action color");
+});
+
+test("Tally and Minimal hide the connected status, show Send Queue, and the status returns when offline; status is not a button when connected", async (t) => {
+  const page = await popupPage(t, true, "popup.html", { appearance: { design: "tally", layout: 0, palette: 0 } });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/feedback?count=1", (route) => route.fulfill({ json: { count: 5 } }));
+  for (const design of ["tally", "minimal", "vector"]) {
+    await page.evaluate(async (value) => { await saveAppearance(value); await refreshCount(); }, { design, layout: 0, palette: 0 });
+    const connected = await page.locator("#connection-indicator").evaluate((element) => ({ tag: element.tagName, visible: element.getClientRects().length > 0 }));
+    assert.equal(connected.tag, "SPAN", `${design}: a connected status is not a button`);
+    assert.equal(connected.visible, design === "vector", `${design}: status visibility`);
+    const before = await page.evaluate(() => window.feedbackRequests.length);
+    await page.locator("#connection-indicator").evaluate((element) => element.click());
+    assert.equal(await page.evaluate(() => window.feedbackRequests.length), before, `${design}: clicking Agent Connected does nothing`);
+    if (design !== "vector") {
+      assert.equal(await page.locator('[data-action="send"]').textContent().then((text) => text.trim()), "Send Queue");
+      assert.equal(await page.locator('[data-action="send"]').getAttribute("aria-label"), "Send Queue To Agent");
+    }
+  }
+  await page.route("**/api/feedback?health=1", (route) => route.abort());
+  for (const design of ["tally", "minimal"]) {
+    await page.evaluate(async (value) => { await saveAppearance(value); await refreshCount(); }, { design, layout: 0, palette: 0 });
+    assert.equal(await page.locator("#connection-status").isVisible(), true, `${design}: the offline status is visible`);
+    assert.equal(await page.locator("#connection-indicator").evaluate((element) => element.tagName), "BUTTON", `${design}: offline status retries`);
+    assert.equal(await page.locator(".reference-popup").evaluate((root) => root.scrollHeight <= root.clientHeight + 1), true, `${design}: nothing is clipped offline`);
+  }
+});
+
+test("the page label shows the website title on one truncated line with a globe icon", async (t) => {
+  const page = await popupPage(t, true, "popup.html", { appearance: curatedDefault });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/feedback?count=1", (route) => route.fulfill({ json: { count: 5 } }));
+  await page.evaluate(() => { designContext.pageTitle = "Morrow — a little more room for good work, every single day of the week"; });
+  await page.evaluate(async () => { await saveAppearance({ design: "vector", layout: 0, palette: 0 }); await refreshCount(); });
+  const host = page.locator(".reference-host");
+  assert.match(await host.textContent(), /^Morrow — a little more room/);
+  const style = await host.evaluate((element) => ({ overflow: getComputedStyle(element).textOverflow, space: getComputedStyle(element).whiteSpace, clipped: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height }));
+  assert.deepEqual([style.overflow, style.space, style.clipped], ["ellipsis", "nowrap", true]);
+  assert(style.height < 24, "a single line");
+  assert.match(await page.locator(".reference-context .project").evaluate((element) => getComputedStyle(element, "::before").maskImage), /globe-icon\.svg/);
+});
+
+test("the shortcut section comes first in both settings screens and Vector is labelled plainly", async (t) => {
+  const options = await popupPage(t, true, "options.html");
+  const order = await options.locator("main section").evaluateAll((sections) => sections.map((section) => section.querySelector("h2, legend")?.textContent).filter(Boolean));
+  assert.equal(order[0], "Element selection shortcut");
+  assert.equal(await options.locator("#design-choice option").first().textContent(), "Vector");
+  const popup = await popupPage(t, true, "popup.html", { appearance: curatedDefault });
+  assert.equal(await popup.locator('[data-action="settings"]').first().evaluate((gear) => Math.round(gear.getBoundingClientRect().width)), 32, "the gear is 20% smaller");
+  await popup.locator("#open-settings").click();
+  assert.equal(await popup.locator("#settings-view h2, #settings-view legend").first().textContent(), "Shortcut");
+  const palettes = await popup.locator('input[name="design-palette"]').evaluateAll((inputs) => inputs.map((input) => input.value));
+  assert.deepEqual(palettes, ["0", "2"], "Vector offers Ink / Pink and Porcelain only");
 });

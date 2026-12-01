@@ -50,6 +50,13 @@
           <h1>Settings</h1>
         </header>
         <div class="divider" aria-hidden="true"></div>
+        <div class="setting">
+          <h2 id="shortcut-title">Shortcut</h2>
+          <button id="record-shortcut" class="button text-button" type="button" aria-describedby="shortcut-status">Loading…</button>
+          <p id="shortcut-status" class="setting-status" role="status" aria-live="polite"></p>
+          <button id="reset-shortcut" class="link-button" type="button" disabled>Click, then press your new keys.</button>
+        </div>
+        <div class="divider" aria-hidden="true"></div>
         <div data-appearance-settings></div>
         <fieldset class="setting theme-setting">
           <legend id="theme-title">Theme</legend>
@@ -61,12 +68,6 @@
           <p class="setting-status" data-theme-status role="status" aria-live="polite"></p>
         </fieldset>
         <div class="divider" aria-hidden="true"></div>
-        <div class="setting">
-          <h2 id="shortcut-title">Shortcut</h2>
-          <button id="record-shortcut" class="button text-button" type="button" aria-describedby="shortcut-status">Loading…</button>
-          <p id="shortcut-status" class="setting-status" role="status" aria-live="polite"></p>
-          <button id="reset-shortcut" class="link-button" type="button" disabled>Click, then press your new keys.</button>
-        </div>
         <div class="divider" aria-hidden="true"></div>
         <button id="more-settings" class="link-button" type="button">More settings…</button>
       </section>

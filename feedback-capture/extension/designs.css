@@ -62,8 +62,8 @@ html:is([data-design="vector"],[data-design="relay"],[data-design="tally"],[data
 .p.reference-popup { padding:18px 28px 26px; border:1px solid var(--line); border-radius:24px; }
 .reference-header { display:flex; align-items:center; justify-content:space-between; gap:16px; height:40px; }
 .reference-popup .reference-header .logo { width:82px; height:auto; }
-.reference-popup .reference-header .icon-btn { width:40px; height:40px; border:1px solid transparent; border-radius:12px; background:var(--panel); }
-.reference-popup .reference-header .icon-btn .icon { width:22px; height:22px; }
+.reference-popup .reference-header .icon-btn { width:32px; height:32px; border:1px solid transparent; border-radius:10px; background:var(--panel); }
+.reference-popup .reference-header .icon-btn .icon { width:18px; height:18px; }
 .reference-popup .reference-header .icon-btn:hover { border-color:var(--line); background:var(--soft); }
 .reference-summary { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); align-items:center; gap:18px; min-height:64px; margin:10px 0 24px; }
 .reference-popup .reference-count { display:flex; align-items:center; gap:12px; min-width:0; min-height:64px; margin-left:-11px; padding:0 10px; border:1px solid transparent; border-radius:12px; background:none; text-align:left; }
@@ -74,15 +74,16 @@ html:is([data-design="vector"],[data-design="relay"],[data-design="tally"],[data
 .reference-count:is(:hover,:focus-visible)>span { color:var(--fg); }
 .reference-context { display:grid; align-content:center; gap:0; min-width:0; height:46px; }
 .reference-popup .live, .reference-popup .project { gap:8px; font-size:12px; font-weight:500; line-height:1.5; }
-.reference-popup .live::before, .reference-popup .project::before { box-sizing:border-box; width:8px; height:8px; flex:none; border-radius:50%; }
+.reference-popup .live::before { box-sizing:border-box; width:10px; height:10px; margin:0 2px; flex:none; border-radius:50%; }
+.reference-popup .project::before { box-sizing:border-box; width:14px; height:14px; flex:none; content:""; background:currentColor; -webkit-mask:url("globe-icon.svg") center / contain no-repeat; mask:url("globe-icon.svg") center / contain no-repeat; transform:none; border:0; }
 .reference-popup .project { max-width:100%; }
 .reference-popup .agent-connection { font-weight:500; }
-.reference-popup .project::before { border:1.5px solid currentColor; background:none; transform:none; }
+.p .live:not(button) { cursor:default; }
 .reference-host { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .reference-actions { display:grid; grid-template-columns:110px minmax(0,1fr); gap:14px; }
 .reference-popup .reference-actions .cta { min-height:46px; gap:9px; padding:10px 12px; border-radius:11px; font-size:12px; font-weight:600; }
-.reference-popup .reference-actions .icon { width:17px; height:17px; }
-.reference-popup .reference-actions .target { width:18px; height:18px; }
+.reference-popup .reference-actions .icon { width:19px; height:19px; }
+.reference-popup .reference-actions .target { width:21px; height:21px; }
 .reference-popup .reference-actions .cta:hover:not(:disabled) { filter:none; }
 .reference-manifest { display:grid; gap:2px; color:var(--fg); font:600 16px/1.1 var(--mono); letter-spacing:.02em; }
 .reference-manifest small { color:var(--muted); font:9px/1.4 var(--mono); letter-spacing:.08em; }
@@ -100,6 +101,7 @@ html[data-design]:not([data-design="classic"]):not(:has(#settings-view:not([hidd
 /* Relay: a retro terminal. The text never changes; the prompts, status tags and glow are drawn by CSS. */
 .p.reference-popup[data-world="relay"] { letter-spacing:.01em; }
 .p.reference-popup[data-world="relay"]::after { position:absolute; inset:0; z-index:5; border-radius:inherit; pointer-events:none; content:""; background:repeating-linear-gradient(to bottom,transparent 0 2px,color-mix(in srgb,var(--fg),transparent 93%) 2px 3px); }
+.p.reference-popup[data-world="relay"][data-scheme="dark"]::after { background:repeating-linear-gradient(to bottom,transparent 0 2px,color-mix(in srgb,var(--accent),transparent 88%) 2px 3px),radial-gradient(ellipse at 50% 40%,transparent 55%,color-mix(in srgb,#000,transparent 55%) 100%); }
 .p.reference-popup[data-world="relay"][data-scheme="dark"] { text-shadow:0 0 7px color-mix(in srgb,var(--accent),transparent 55%); }
 .reference-popup[data-world="relay"] .reference-manifest span { font-size:15px; }
 .reference-popup[data-world="relay"] .reference-manifest span::before { color:var(--fg); content:"> "; }
@@ -109,7 +111,7 @@ html[data-design]:not([data-design="classic"]):not(:has(#settings-view:not([hidd
 .reference-popup[data-world="relay"] .live::before { width:auto; height:auto; border-radius:0; background:none; box-shadow:none; color:var(--fg); font-weight:700; content:"[ok]"; }
 .p.reference-popup[data-world="relay"][data-mode="offline"] .live::before { color:var(--danger-text); content:"[!!]"; background:none; box-shadow:none; }
 .p.reference-popup[data-world="relay"][data-mode="checking"] .live::before { content:"[..]"; }
-.reference-popup[data-world="relay"] .project::before { width:auto; height:auto; border:0; border-radius:0; color:var(--fg); font-weight:700; content:"$"; }
+.reference-popup[data-world="relay"] .project::before { width:auto; height:auto; border:0; border-radius:0; color:var(--fg); font-weight:700; content:"$"; background:none; -webkit-mask:none; mask:none; }
 .reference-popup[data-world="relay"] .reference-count strong:not(.is-capped)::after { margin-left:2px; color:var(--muted); font-weight:400; content:"_"; }
 .reference-popup[data-world="relay"] .reference-count>span { text-transform:lowercase; }
 .reference-popup[data-world="relay"] .reference-actions .cta { box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--on),transparent 55%); }
@@ -124,8 +126,8 @@ html[data-design]:not([data-design="classic"]):not(:has(#settings-view:not([hidd
 .tally-summary .agent-connection { display:flex; justify-content:center; margin-top:2px; }
 .tally-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .reference-popup .tally-actions .cta { justify-content:flex-start; min-height:56px; gap:10px; padding:8px 14px; border-radius:14px; font-size:13px; font-weight:600; line-height:1.2; text-align:left; }
-.reference-popup .tally-actions .icon { width:18px; height:18px; }
-.reference-popup .tally-actions .target { width:20px; height:20px; }
+.reference-popup .tally-actions .icon { width:19px; height:19px; }
+.reference-popup .tally-actions .target { width:21px; height:21px; }
 .tally-shortcut, .minimal-shortcut { margin:auto 0 0; padding-top:14px; color:var(--muted); font-size:12px; text-align:center; }
 .tally-shortcut span, .minimal-shortcut span { color:var(--fg); font-weight:600; letter-spacing:.02em; }
 
@@ -140,8 +142,8 @@ html[data-design]:not([data-design="classic"]):not(:has(#settings-view:not([hidd
 .minimal-summary .agent-connection { margin-left:0; }
 .minimal-actions { display:grid; gap:10px; }
 .reference-popup .minimal-actions .cta { justify-content:flex-start; min-height:48px; gap:10px; padding:8px 14px; border-radius:14px; font-size:13px; font-weight:600; line-height:1.2; text-align:left; }
-.reference-popup .minimal-actions .icon { width:18px; height:18px; }
-.reference-popup .minimal-actions .target { width:20px; height:20px; }
+.reference-popup .minimal-actions .icon { width:19px; height:19px; }
+.reference-popup .minimal-actions .target { width:21px; height:21px; }
 
 /* Send button styles (Tally layouts B–E). */
 .reference-popup.tally-b .tally-send { color:var(--pink-text); background:transparent; box-shadow:inset 0 0 0 1.5px var(--accent); }
