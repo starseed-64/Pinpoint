@@ -127,35 +127,35 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Four final themes and cohesive Queue (v0.1.15)
+## Four final themes and cohesive Queue (v0.1.16)
 
-**Vector / Pink**, **Relay / Green**, **Tally / Count first** and **Minimal / Balanced**
-are the four themes. All share a 24px rounded shell, a square gear, a large clickable
-Queue count, **Send Queue To Agent**, and dark and bright palettes. The settings gear is
-32px, the Pinpoint logo sits 3px in from the left edge, and the shortcut is the first
-section in both settings screens.
+**Vector**, **Terminal** (the green, retro-terminal theme, id `relay`), **Tally** and
+**Minimal** are the four themes. All share a 24px rounded shell, a square gear, a large
+clickable Queue count, **Send Queue To Agent**, and dark and bright palettes. The gear
+is 26px and sits 4px higher than the logo's centre line, the Pinpoint logo sits 3px in
+from the left edge, and the shortcut is the first section in both settings screens.
+No theme asks for a layout choice, so the Layout control is not shown.
 
-Vector and Relay use the compact 380 x 234 reference composition: count beside
-connection status and the current page's title (one line, ending in an ellipsis when it
-is too long, with a globe icon), then **Add Pin** and **Send Queue To Agent**. The status
-and page labels share one type size and weight, matching the button labels. "Agent
-Connected" is informational, not a button; it only becomes a retry button when offline.
-Relay is a retro terminal: monospace throughout, a `> PINPOINT_` prompt, `[ok]`/`[!!]`
-status tags, a `$` before the page, a block cursor after the count, faint scanlines and,
-on dark palettes, a soft phosphor glow. The words themselves never change; the prompts
-are drawn by CSS. Its palettes are Chalk / Green (bright) and Phosphor (dark, black with green type and
+Vector and Terminal use the compact 400 x 252 composition: a large count beside the
+three-line label "in your / current / Queue", and to its right three lines: connection
+status, the current page's title (one line, ending in an ellipsis when too long, with a
+globe icon) and the shortcut. The status circle and the globe are both 14px. The count
+sits in a fixed 168px column; in Vector the status block is nudged 15px to the left.
+"Agent Connected" is informational, not a button; it only becomes a retry button when
+offline. Terminal is a retro terminal: monospace throughout, a `> PINPOINT_` prompt,
+`[ok]`/`[!!]` status tags, a `$` before the page, faint scanlines and, on dark palettes,
+a soft phosphor glow. The words themselves never change; the prompts are drawn by CSS.
+Its palettes are Chalk / Green (bright) and Phosphor (dark, black with green type and
 visible scanlines), which is the default.
 
 Tally is a 340px centered column: wordmark and gear, an 88px light count with
 "in Queue", **Add Pin** and **Send Queue** side by side, and a shortcut line. Tally and
 Minimal show no "Agent Connected" line; the status only appears (and the popup grows)
-when the Queue is offline. The accessible name is still "Send Queue To Agent". Its five layouts are
-five Send button styles, chosen under **Settings → Send button style**: *Solid pair*,
-*Outline send*, *Soft send*, *Inverse send* and *Panel send*. The Queue's own send
-button follows the chosen style.
+when the Queue is offline. The accessible name is still "Send Queue To Agent". Tally has
+one layout: both actions use the solid accent fill.
 
-Minimal is a 380px two-column composition: the count and status on the left,
-**Add Pin** above **Send Queue To Agent** on the right, and the shortcut centered below.
+Minimal is a 340px two-column composition: the count and "in Queue" on the left,
+**Add Pin** above **Send Queue** on the right, and the shortcut centered below.
 
 Controls in Tally and Minimal have 14px corners. Select Element and Add Pin use the
 supplied [select icon](../feedback-capture/extension/select-icon.png) as a current-color

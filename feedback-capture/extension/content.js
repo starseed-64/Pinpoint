@@ -452,7 +452,7 @@
       return;
     }
     saveButton.disabled = true;
-    notice.textContent = "Saving to Queue…";
+    notice.textContent = "";
     try {
       await browser.runtime.sendMessage({
         type: "SAVE_FEEDBACK",

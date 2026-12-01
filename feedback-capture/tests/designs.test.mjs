@@ -48,7 +48,8 @@ test("only the four final themes remain, each with a dark and a bright palette",
     tally:["Ink / Hot Pink","Paper / Pink"],
     minimal:["Ink / Hot Pink","Paper / Pink"],
   });
-  assert.deepEqual(designWorlds.find(world => world.id === "tally").layouts.map(layout => layout.name),["Solid pair","Outline send","Soft send","Inverse send","Panel send"]);
+  assert.deepEqual(designWorlds.map(world => world.name),["Vector","Terminal","Tally","Minimal"]);
+  assert(designWorlds.every(world => world.layouts.length === 1), "no theme asks for a layout choice");
 });
 
 test("new pin layouts keep empty, checking, offline, and very large queues honest", () => {
@@ -82,11 +83,11 @@ test("Vector and Relay share one compact composition and migrate previous layout
     for (const layout of [1,2]) for (const {index} of activePalettes(world)) {
       assert.deepEqual(getAppearanceMigration({design:world.id,layout,palette:index}),{design:world.id,layout:0,palette:index});
     }
-    for (const invalid of [{design:world.id,layout:3,palette:0},{design:world.id,layout:1,palette:99}]) {
+    for (const invalid of [{design:world.id,layout:5,palette:0},{design:world.id,layout:1,palette:99}]) {
       assert.equal(getAppearanceMigration(invalid),undefined);
     }
   }
-  assert.equal(getAppearanceMigration({design:"tally",layout:2,palette:1}),undefined,"Tally's button styles are real layouts, never migrated away");
+  assert.deepEqual(getAppearanceMigration({design:"tally",layout:3,palette:1}),{design:"tally",layout:0,palette:1},"Tally's removed Send styles fall back to the solid pair");
   assert.deepEqual(getAppearanceMigration({design:"duet",layout:0,palette:1}),mainAppearances[0],"a removed theme falls back to the default");
   for (const appearance of mainAppearances.filter(appearance=>["vector","relay"].includes(appearance.design))) {
     const html=renderDesign(appearance,{mode:"ready",count:5,guidance:"",host:"open.spotify.com",pageTitle:"Spotify",shortcut:"⌥⇧P"});
@@ -96,6 +97,8 @@ test("Vector and Relay share one compact composition and migrate previous layout
     assert(html.includes('aria-label="Add Pin"'));
     assert(html.includes('>05</strong>'));
     assert(html.includes('aria-label="Queue (5 fixes)"'));
+    assert(html.includes("in your<br>current<br>Queue"), "the count label has three lines");
+    assert(html.includes('<span class="reference-shortcut">Shortcut: ⌥ + ⇧ + P</span>'), "the shortcut is the third line beside the count");
   }
 });
 
@@ -108,7 +111,7 @@ test("removed palettes migrate to the nearest remaining one and can no longer be
   assert.equal(getAppearanceMigration({design:"vector",layout:0,palette:0}),undefined,"valid choices are left alone");
 });
 
-test("Tally leads with the count and styles Send Queue To Agent differently from capture in each layout", () => {
+test("Tally leads with the count and puts Add Pin and Send Queue side by side", () => {
   const tally = designWorlds.find(world => world.id === "tally");
   for (let layout = 0; layout < tally.layouts.length; layout++) {
     const html = renderDesign({design:"tally",layout,palette:0},{mode:"ready",count:5,guidance:"",host:"example.test",pageTitle:"Example",shortcut:"⌥⇧P"});
@@ -128,7 +131,7 @@ test("Minimal puts the count left and the two actions stacked on the right", () 
   assert(html.includes(">04</strong>") && html.includes("in Queue") && html.includes("Shortcut: <span>⌥ + ⇧ + P</span>"));
   assert(html.indexOf('data-action="pin"') < html.indexOf('data-action="send"'), "Add Pin sits above Send Queue To Agent");
   assert(html.includes('title="Your local Queue is connected to your Agent"'), "the status uses the native hover tooltip");
-  assert(html.includes('width:380px'), "same width as the compact themes");
+  assert(html.includes('width:340px'), "narrower than the compact themes so the count and buttons sit close together");
 });
 
 test("handoff and agent status use the same names in every layout", () => {

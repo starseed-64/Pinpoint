@@ -339,8 +339,8 @@ test("Vector and Relay match the reference grid, retain rounded controls, and ha
           overflow:root.scrollWidth>root.clientWidth||root.scrollHeight>root.clientHeight,
           clipped:[...root.querySelectorAll("button")].some(button=>button.scrollWidth>button.clientWidth+1)};
       });
-      assert.equal(geometry.width,380);
-      assert.equal(geometry.height,234);
+      assert.equal(geometry.width,400);
+      assert.equal(geometry.height,252);
       assert.equal(geometry.radius,24);
       assert(geometry.buttonRadii.every(radius=>radius>=8));
       assert.equal(geometry.overflow,false,`${world.name}/${palette}/${count} has no overflow`);
@@ -349,7 +349,9 @@ test("Vector and Relay match the reference grid, retain rounded controls, and ha
       assert(Math.abs(geometry.send.y-geometry.pin.y)<1);
       assert(geometry.pin.y>=geometry.count.y+geometry.count.h+20);
       assert.equal(geometry.gear.w,geometry.gear.h);
-      const comparable=[geometry.count,geometry.context,geometry.pin,geometry.send,geometry.gear];
+      // Vector deliberately moves the status and page block 15px to the left.
+      const context=world.id==="vector"?{...geometry.context,x:geometry.context.x+15,w:geometry.context.w-15}:geometry.context;
+      const comparable=[geometry.count,context,geometry.pin,geometry.send,geometry.gear];
       if (!referenceGeometry) referenceGeometry=comparable;
       assert.deepEqual(comparable,referenceGeometry,`${world.name}/${palette} uses exactly the same reference grid`);
     }
@@ -855,8 +857,13 @@ test("saving a fix plays a checkmark confirmation, and reduced motion shows it w
     await page.emulateMedia({ reducedMotion });
     await page.locator("#submit").click();
     await (await captureControl(page, "textarea")).fill("Make this button red");
+    await page.evaluate(() => {
+      window.noticeLog = [];
+      new MutationObserver(() => window.noticeLog.push(window.captureShadow.querySelector(".notice").textContent)).observe(window.captureShadow.querySelector(".notice"), { childList: true, characterData: true, subtree: true });
+    });
     await (await captureControl(page, ".save")).click();
     await page.waitForFunction(() => window.captureShadow.querySelector(".done[data-show]"));
+    assert.deepEqual((await page.evaluate(() => window.noticeLog)).filter(Boolean), [], "no status text flashes while saving");
     const state = await page.evaluate(() => {
       const done = window.captureShadow.querySelector(".done");
       const style = getComputedStyle(done);
@@ -947,7 +954,7 @@ test("popup status uses the native hover tooltip, counts highlight like the gear
     assert.equal(metrics.live.size, metrics.project.size, `${design}: status and page share a type size`);
     assert.equal(metrics.live.weight, metrics.project.weight, `${design}: ${JSON.stringify(metrics)}`);
     assert.equal(metrics.live.size, metrics.button, `${design}: they match the button labels`);
-    if (design === "vector") assert.deepEqual([metrics.live.icon, metrics.project.icon], [["10px", "10px"], ["14px", "14px"]], "status dot and globe are larger than before");
+    if (design === "vector") assert.deepEqual([metrics.live.icon, metrics.project.icon], [["14px", "14px"], ["14px", "14px"]], "the status circle matches the website icon");
   }
 });
 
@@ -1544,7 +1551,7 @@ test("the shortcut section comes first in both settings screens and Vector is la
   assert.equal(order[0], "Element selection shortcut");
   assert.equal(await options.locator("#design-choice option").first().textContent(), "Vector");
   const popup = await popupPage(t, true, "popup.html", { appearance: curatedDefault });
-  assert.equal(await popup.locator('[data-action="settings"]').first().evaluate((gear) => Math.round(gear.getBoundingClientRect().width)), 32, "the gear is 20% smaller");
+  assert.equal(await popup.locator('[data-action="settings"]').first().evaluate((gear) => Math.round(gear.getBoundingClientRect().width)), 26, "the gear is another 20% smaller");
   await popup.locator("#open-settings").click();
   assert.equal(await popup.locator("#settings-view h2, #settings-view legend").first().textContent(), "Shortcut");
   const palettes = await popup.locator('input[name="design-palette"]').evaluateAll((inputs) => inputs.map((input) => input.value));

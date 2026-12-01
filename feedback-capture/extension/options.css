@@ -3,10 +3,11 @@ html { min-height: 100%; background-color: var(--page-color); background-image: 
 body { min-width: 320px; min-height: 100vh; margin: 0; padding: 40px 24px; color: var(--text); background: transparent; font-family: var(--font-sans); text-shadow: var(--text-shadow); -webkit-font-smoothing: antialiased; }
 .card { padding: 2rem; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-fill); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); }
 .settings { width: min(100%, 720px); margin: 0 auto; }
-.brand { display: flex; align-items: center; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--glass-border); }
+.brand { display: flex; align-items: center; gap: 36px; padding-bottom: 24px; border-bottom: 1px solid var(--glass-border); }
 .brand img { width: min(230px, 42vw); height: auto; display: block; }
 .eyebrow { margin: 0 0 4px; color: var(--muted); font: 10px/1.5 var(--font-mono); letter-spacing: 1px; }
-h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: 0; }
+h1 { margin: 0; font-size: 28px; font-weight: 650; line-height: 1; letter-spacing: 0; }
+.shortcut-message:empty { display: none; }
 .inbox-access-setting, .shortcut-setting, .theme-setting, .pref { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--glass-border); }
 h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .inbox-access-setting p, .theme-setting p, .pref p, .shortcut-copy > p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
