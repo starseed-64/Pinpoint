@@ -3,7 +3,7 @@
   if (!container) return;
   try {
     const library = await designReady;
-    replaceMarkup(container, `<fieldset class="appearance-setting"><legend>Design studio</legend>
+    replaceMarkup(container, `<fieldset class="appearance-setting"><legend>Themes</legend>
       <label for="design-choice">Interface</label><select id="design-choice">${library.mainWorlds.map(world => `<option value="${world.id}">${world.name}</option>`).join("")}</select>
       <label for="layout-choice" id="layout-label">Layout</label><select id="layout-choice"></select>
       <fieldset class="palette-setting"><legend>Color theme</legend><div id="design-palettes"></div></fieldset>

@@ -48,7 +48,7 @@ html[data-tooltips="off"] .icon-button::after { display: none; }
 .back-button:hover { background: var(--button-fill-hover); }
 .back-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
 .setting { min-width: 0; margin: 0; padding: 0; border: 0; }
-.setting h2, .setting legend { margin: 0 0 10px; padding: 0; font-size: 13px; font-weight: 700; }
+.setting h2, .setting legend { margin: 0 0 10px; padding: 0; font-size: 15px; font-weight: 700; }
 .text-button { min-height: 40px; }
 .text-button[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent-text); }
 .setting-status { min-height: 0; margin: 8px 0 0; font-size: 12px; line-height: 1.4; text-align: center; }

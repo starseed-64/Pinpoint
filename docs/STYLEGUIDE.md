@@ -127,41 +127,41 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Four final themes and cohesive Queue (v0.1.16)
+## Three final themes and cohesive Queue (v0.1.17)
 
-**Vector**, **Terminal** (the green, retro-terminal theme, id `relay`), **Tally** and
-**Minimal** are the four themes. All share a 24px rounded shell, a square gear, a large
-clickable Queue count, **Send Queue To Agent**, and dark and bright palettes. The gear
-is 26px and sits 4px higher than the logo's centre line, the Pinpoint logo sits 3px in
-from the left edge, and the shortcut is the first section in both settings screens.
-No theme asks for a layout choice, so the Layout control is not shown.
+**Vector**, **Terminal** (the green, retro-terminal theme, id `relay`) and **Tally** are the
+three themes. All share a 24px rounded shell, a square gear, a large clickable Queue
+count, **Send Queue To Agent**, and dark and bright palettes. The gear is 26px and sits
+4px higher than the logo's centre line, the Pinpoint logo sits 3px in from the left edge,
+and the shortcut is the first section in both settings screens (followed by **Themes**,
+which uses the same type size and weight). No theme asks for a layout choice, so the
+Layout control is not shown. The send arrow is drawn 1px heavier than the other icons.
 
 Vector and Terminal use the compact 400 x 252 composition: a large count beside the
 three-line label "in your / current / Queue", and to its right three lines: connection
 status, the current page's title (one line, ending in an ellipsis when too long, with a
-globe icon) and the shortcut. The status circle and the globe are both 14px. The count
-sits in a fixed 168px column; in Vector the status block is nudged 15px to the left.
-"Agent Connected" is informational, not a button; it only becomes a retry button when
-offline. Terminal is a retro terminal: monospace throughout, a `> PINPOINT_` prompt,
-`[ok]`/`[!!]` status tags, a `$` before the page, faint scanlines and, on dark palettes,
-a soft phosphor glow. The words themselves never change; the prompts are drawn by CSS.
-Its palettes are Chalk / Green (bright) and Phosphor (dark, black with green type and
-visible scanlines), which is the default.
+magnifier icon) and the shortcut, drawn with a keyboard icon instead of the word
+"Shortcut". The label, status, page and shortcut share one 12px, weight-500 style. The
+status circle and the icons are all 14px. The count sits in a fixed 168px column; in Vector
+the status block is nudged 15px to the left. "Agent Connected" is informational, not a
+button; it only becomes a retry button when offline. Terminal is a retro terminal:
+monospace throughout, a `> PINPOINT_` prompt, `[ok]`/`[!!]` status tags, a `$` before the
+page, faint scanlines and, on dark palettes, a soft phosphor glow. The words themselves
+never change; the prompts are drawn by CSS. Its palettes are Chalk / Green (bright) and
+Phosphor (dark, black with green type and visible scanlines), which is the default.
 
 Tally is a 340px centered column: wordmark and gear, an 88px light count with
-"in Queue", **Add Pin** and **Send Queue** side by side, and a shortcut line. Tally and
-Minimal show no "Agent Connected" line; the status only appears (and the popup grows)
-when the Queue is offline. The accessible name is still "Send Queue To Agent". Tally has
-one layout: both actions use the solid accent fill.
+"in Queue", **Add Pin** and **Send Queue** side by side, and a keyboard-icon shortcut
+line. Tally shows no "Agent Connected" line; the status only appears (and the popup
+grows) when the Queue is offline. The accessible name is still "Send Queue To Agent".
+Tally has one layout: both actions use the solid accent fill. The earlier Minimal theme
+was retired; a saved Minimal selection moves to Vector.
 
-Minimal is a 340px two-column composition: the count and "in Queue" on the left,
-**Add Pin** above **Send Queue** on the right, and the shortcut centered below.
-
-Controls in Tally and Minimal have 14px corners. Select Element and Add Pin use the
+Controls in Tally have 14px corners. Select Element and Add Pin use the
 supplied [select icon](../feedback-capture/extension/select-icon.png) as a current-color
 mask; there is no plus icon.
 
-**Frame** (Settings → Design studio) switches every theme between *Outline* (the crisp
+**Frame** (Settings → Themes) switches every theme between *Outline* (the crisp
 frame) and *Glass*: a translucent, softly blurred surface with a hairline highlight and a
 gentle shadow, also applied to the on-page capture panel. How much of the page shows
 through the toolbar popup itself depends on Firefox and the operating system.
@@ -169,7 +169,7 @@ through the toolbar popup itself depends on Firefox and the operating system.
 Tooltips are the native hover tooltips on every control. The status reads "Your local
 Queue is connected to your Agent" when connected, and the recovery advice when offline.
 Only the palettes still offered are listed: Vector (Ink / Pink, Porcelain), Relay
-(Chalk / Green, Phosphor), Tally and Minimal (Ink / Hot Pink, Paper / Pink). Saved
+(Chalk / Green, Phosphor), Tally (Ink / Hot Pink, Paper / Pink). Saved
 selections of removed palettes move to the nearest remaining one.
 
 Hovering the Queue count draws the same rounded highlight as the gear; the label is

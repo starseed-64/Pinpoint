@@ -36,9 +36,9 @@ test("live layouts escape external page context and saved feedback", () => {
   }
 });
 
-test("only the four final themes remain, each with a dark and a bright palette", () => {
-  assert.deepEqual(designWorlds.map(world => world.id),["vector","relay","tally","minimal"]);
-  assert.deepEqual(mainAppearances.map(appearance => appearance.design),["vector","relay","tally","minimal"]);
+test("only the three final themes remain, each with a dark and a bright palette", () => {
+  assert.deepEqual(designWorlds.map(world => world.id),["vector","relay","tally"]);
+  assert.deepEqual(mainAppearances.map(appearance => appearance.design),["vector","relay","tally"]);
   for (const world of designWorlds) {
     assert.deepEqual([...new Set(activePalettes(world).map(({theme}) => theme.scheme))].sort(), ["dark", "light"], `${world.name} needs both a dark and a bright theme`);
   }
@@ -46,9 +46,8 @@ test("only the four final themes remain, each with a dark and a bright palette",
     vector:["Ink / Pink","Porcelain"],
     relay:["Chalk / Green","Phosphor"],
     tally:["Ink / Hot Pink","Paper / Pink"],
-    minimal:["Ink / Hot Pink","Paper / Pink"],
   });
-  assert.deepEqual(designWorlds.map(world => world.name),["Vector","Terminal","Tally","Minimal"]);
+  assert.deepEqual(designWorlds.map(world => world.name),["Vector","Terminal","Tally"]);
   assert(designWorlds.every(world => world.layouts.length === 1), "no theme asks for a layout choice");
 });
 
@@ -77,7 +76,7 @@ test("retired selections are recognized for migration, but corrupt and unknown s
 });
 
 test("Vector and Relay share one compact composition and migrate previous layouts without losing color choices", () => {
-  assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay","tally","minimal"]);
+  assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay","tally"]);
   for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) {
     assert.equal(world.layouts.length,1);
     for (const layout of [1,2]) for (const {index} of activePalettes(world)) {
@@ -98,12 +97,13 @@ test("Vector and Relay share one compact composition and migrate previous layout
     assert(html.includes('>05</strong>'));
     assert(html.includes('aria-label="Queue (5 fixes)"'));
     assert(html.includes("in your<br>current<br>Queue"), "the count label has three lines");
-    assert(html.includes('<span class="reference-shortcut">Shortcut: ⌥ + ⇧ + P</span>'), "the shortcut is the third line beside the count");
+    assert(html.includes('<i class="shortcut-icon" aria-hidden="true"></i>') && html.includes("<span>⌥ + ⇧ + P</span>"), "the shortcut is the third line beside the count, drawn with a keyboard icon");
+    assert(!/>Shortcut:/.test(html.replace(/<span class="design-sr">Shortcut: <\/span>/g,"")), "the word Shortcut is not visible");
   }
 });
 
 test("removed palettes migrate to the nearest remaining one and can no longer be selected", () => {
-  for (const [design,removed,replacement] of [["vector",1,0],["relay",1,3],["relay",2,0],["tally",2,0],["minimal",2,0]]) {
+  for (const [design,removed,replacement] of [["vector",1,0],["relay",1,3],["relay",2,0],["tally",2,0]]) {
     assert.equal(isAppearance({design,layout:0,palette:removed}),false,`${design}/${removed} is retired`);
     assert.deepEqual(getAppearanceMigration({design,layout:0,palette:removed}),{design,layout:0,palette:replacement});
   }
@@ -120,18 +120,14 @@ test("Tally leads with the count and puts Add Pin and Send Queue side by side", 
     assert(html.includes('aria-label="Send Queue To Agent"') && html.includes("<span>Send Queue</span>"), "the visible label is the short Send Queue");
     assert(/<div class="agent-connection" hidden>/.test(html), "the connected status is not shown");
     assert(html.includes('aria-label="Add Pin"') && html.includes('class="target"'), "capture uses the select icon, not a plus");
-    assert(html.includes("Shortcut: <span>⌥ + ⇧ + P</span>"));
+    assert(html.includes("<span>⌥ + ⇧ + P</span>") && html.includes('class="shortcut-icon"'), "a keyboard icon replaces the word Shortcut");
     assert(!html.includes('M12 5v14M5 12h14'), "no plus icon remains");
   }
 });
 
-test("Minimal puts the count left and the two actions stacked on the right", () => {
-  const html = renderDesign({design:"minimal",layout:0,palette:0},{mode:"ready",count:4,guidance:"",host:"example.test",pageTitle:"Example",shortcut:"⌥⇧P"});
-  assert(html.indexOf('class="minimal-summary"') < html.indexOf('class="minimal-actions"'));
-  assert(html.includes(">04</strong>") && html.includes("in Queue") && html.includes("Shortcut: <span>⌥ + ⇧ + P</span>"));
-  assert(html.indexOf('data-action="pin"') < html.indexOf('data-action="send"'), "Add Pin sits above Send Queue To Agent");
-  assert(html.includes('title="Your local Queue is connected to your Agent"'), "the status uses the native hover tooltip");
-  assert(html.includes('width:340px'), "narrower than the compact themes so the count and buttons sit close together");
+test("Minimal is retired and falls back to Vector", () => {
+  assert.equal(isAppearance({design:"minimal",layout:0,palette:0}),false);
+  assert.deepEqual(getAppearanceMigration({design:"minimal",layout:0,palette:1}),mainAppearances[0]);
 });
 
 test("handoff and agent status use the same names in every layout", () => {
@@ -143,7 +139,7 @@ test("handoff and agent status use the same names in every layout", () => {
       assert(!/Queue ready|Queue offline/.test(html), `${world.name}/${layout} no longer calls the agent a Queue`);
       for (const [, label, body] of html.matchAll(/<button[^>]*data-action="send"[^>]*aria-label="([^"]*)"[^>]*>(.*?)<\/button>/g)) {
         assert.equal(label, "Send Queue To Agent", `${world.name}/${layout} accessible handoff name`);
-        const expected = ["tally","minimal"].includes(world.id) ? "Send Queue" : "Send Queue To Agent";
+        const expected = world.id === "tally" ? "Send Queue" : "Send Queue To Agent";
         assert(["", expected].includes(strip(body)), `${world.name}/${layout} visible handoff text is "${strip(body)}"`);
       }
     }

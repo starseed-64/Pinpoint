@@ -58,23 +58,6 @@ const originalWorlds = [
       { name:"Solid pair", w:340, h:322, fluid:true, description:"Both actions share the solid accent fill: Add Pin beside Send Queue, under a very large Queue count.", tradeoff:"The two buttons carry the same weight; only the icon and label tell them apart." },
     ],
   },
-  {
-    id:"minimal", number:"04", name:"Minimal", position:"The number on the left. Two actions on the right.",
-    intro:"A calm, balanced composition: the Queue count and its status on the left, a stack of two full-width actions on the right, and the shortcut as a quiet footnote.",
-    typography:"System sans with a very large, light, tabular count and compact, bold action labels.",
-    geometry:"The shared 24px shell, softly rounded 14px controls, and a two-column body that leaves generous room around the count.",
-    hierarchy:"The count opens the Queue. Add Pin captures an element. Send Queue To Agent hands the batch over, directly beneath it.",
-    strongest:"The most balanced use of a wide popup: everything is visible at once with no empty gutters.",
-    risk:"Two stacked buttons make the right column the visual weight of the popup; the count must stay large enough to lead.",
-    themes:[
-      { name:"Ink / Hot Pink", bg:"#121217", panel:"#1c1b24", fg:"#f6f5fb", muted:"#a9a6bb", line:"#3a3846", accent:"#f02aa6", on:"#18030f", soft:"#2d1a31", scheme:"dark" },
-      { name:"Paper / Pink", bg:"#f8f5f9", panel:"#ffffff", fg:"#1e1a24", muted:"#665e70", line:"#d5ccdb", accent:"#c4007f", on:"#ffffff", soft:"#f5dceb", scheme:"light" },
-      { retired:true, replacedBy:0, name:"Slate / Mint", bg:"#10151a", panel:"#19212a", fg:"#eef5f7", muted:"#9fb0ba", line:"#33424d", accent:"#5eead4", on:"#06231f", soft:"#1f2e36", scheme:"dark" },
-    ],
-    layouts: [
-      { name:"Count and stack", w:340, h:236, fluid:true, description:"Logo and gear on top. The Queue count and status on the left, Add Pin above Send Queue To Agent on the right, and the shortcut beneath.", tradeoff:"No recent-fix list in the popup. Click the count to review every fix in the full Queue." },
-    ],
-  },
 ];
 
 export const designWorlds = originalWorlds;
@@ -82,11 +65,10 @@ export const mainAppearances = Object.freeze([
   Object.freeze({design:"vector",layout:0,palette:0}),
   Object.freeze({design:"relay",layout:0,palette:3}),
   Object.freeze({design:"tally",layout:0,palette:0}),
-  Object.freeze({design:"minimal",layout:0,palette:0}),
 ]);
 export const mainWorlds = designWorlds.filter(world => mainAppearances.some(appearance => appearance.design === world.id));
 export const curatedDefault = mainAppearances[0];
-const retiredDesigns = new Set(["folio","pebble","prism","studio","ticket","island","redline","console","stack","transport","tide","tack","lapel","selvedge","aster","plunger","lodestone","ricochet","pennant","clasp","anchor","punch","crosshair","brooch","bulletin","pivot","holding","meridian","specimen","thread","dot","flux","quiet","circuit","duet","dial","sentence","brutal"]);
+const retiredDesigns = new Set(["folio","pebble","prism","studio","ticket","island","redline","console","stack","transport","tide","tack","lapel","selvedge","aster","plunger","lodestone","ricochet","pennant","clasp","anchor","punch","crosshair","brooch","bulletin","pivot","holding","minimal","meridian","specimen","thread","dot","flux","quiet","circuit","duet","dial","sentence","brutal"]);
 
 /** Recognize removed, previously valid choices without accepting corrupt settings. */
 export function isRetiredAppearance(value) {
@@ -175,8 +157,8 @@ export function renderDesign(appearance, context) {
   const n = () => context.mode === "ready" ? context.count > 99 ? "99+" : String(context.count) : "?";
   const pad = () => context.mode === "ready" ? context.count > 99 ? "99+" : String(context.count).padStart(2,"0") : "?";
   const connectionTip = () => context.mode === "ready" ? "Your local Queue is connected to your Agent" : context.guidance;
-  // Tally and Minimal stay clean: the status only appears when the Queue needs attention.
-  const quietStatus = ["tally","minimal"].includes(world.id) && context.mode !== "offline";
+  // Tally stays clean: the status only appears when the Queue needs attention.
+  const quietStatus = world.id === "tally" && context.mode !== "offline";
   const live = () => {
     const tip = escapeHTML(connectionTip());
     const label = context.mode === "ready" ? "Agent Connected" : context.mode === "checking" ? "Checking…" : "Agent Offline";
@@ -189,18 +171,17 @@ export function renderDesign(appearance, context) {
   const queue = (_world, content, cls = "plain") => `<button class="${cls}" type="button" data-action="queue" aria-label="Queue (${context.mode === "ready" ? context.count : "?"} fixes)" title="${context.mode === "ready" ? `${context.count} fixes in Queue` : "Queue count unavailable"}">${content || `${icon("queue")}Queue <b>${n()}</b>`}</button>`;
   const pin = (content = `${target}Select Element`, cls = "cta", label = "Select Element") => `<button class="${cls}" type="button" data-action="pin" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}">${content}</button>`;
   const send = (_world, content = `${sendName} ${icon("arrow")}`, cls = "cta") => `<button class="${cls}" type="button" data-action="send" aria-label="${sendName}" title="${sendName}"${context.mode !== "ready" || !context.count ? " disabled" : ""}>${content}</button>`;
-  const compact = () => `<header class="reference-header">${world.id === "relay" ? '<div class="reference-manifest"><span>PINPOINT</span><small>OPEN MANIFEST</small></div>' : logo()}${gear()}</header><div class="reference-summary">${queue(null,`<strong class="${context.mode === "ready" && context.count > 99 ? "is-capped" : ""}">${pad()}</strong><span>in your<br>current<br>Queue</span>`,"reference-count")}<div class="reference-context">${live()}<span class="project" title="${escapeHTML(`${context.host} — ${context.pageTitle}`)}"><span class="reference-host">${escapeHTML(context.pageTitle || context.host)}</span></span><span class="reference-shortcut">Shortcut: ${escapeHTML(shortcutLabel())}</span></div></div><div class="reference-actions">${pin(`${target}<span>Add Pin</span>`,"cta reference-pin pinpoint-action pinpoint-pin","Add Pin")}${send(null,`${icon("arrow")}<span>${sendName}</span>`,"cta reference-send pinpoint-action pinpoint-send")}</div>`;
+  const compact = () => `<header class="reference-header">${world.id === "relay" ? '<div class="reference-manifest"><span>PINPOINT</span><small>OPEN MANIFEST</small></div>' : logo()}${gear()}</header><div class="reference-summary">${queue(null,`<strong class="${context.mode === "ready" && context.count > 99 ? "is-capped" : ""}">${pad()}</strong><span>in your<br>current<br>Queue</span>`,"reference-count")}<div class="reference-context">${live()}<span class="project" title="${escapeHTML(`${context.host} — ${context.pageTitle}`)}"><span class="reference-host">${escapeHTML(context.pageTitle || context.host)}</span></span><span class="reference-shortcut" title="Keyboard shortcut">${shortcutKeys()}</span></div></div><div class="reference-actions">${pin(`${target}<span>Add Pin</span>`,"cta reference-pin pinpoint-action pinpoint-pin","Add Pin")}${send(null,`${icon("arrow")}<span>${sendName}</span>`,"cta reference-send pinpoint-action pinpoint-send")}</div>`;
   const shortcutLabel = () => /\+/.test(context.shortcut) ? context.shortcut.split("+").map(part => part.trim()).join(" + ") : Array.from(context.shortcut).join(" + ");
-  const shortcutLine = cls => `<p class="${cls}">Shortcut: <span>${escapeHTML(shortcutLabel())}</span></p>`;
+  const shortcutKeys = () => `<i class="shortcut-icon" aria-hidden="true"></i><span class="design-sr">Shortcut: </span><span>${escapeHTML(shortcutLabel())}</span>`;
+  const shortcutLine = cls => `<p class="${cls}" title="Keyboard shortcut">${shortcutKeys()}</p>`;
   const countBody = () => `<strong class="${context.mode === "ready" && context.count > 99 ? "is-capped" : ""}">${pad()}</strong><span>in Queue</span>`;
   const actions = cls => `${pin(`${target}<span>Add Pin</span>`,`cta reference-pin ${cls}-pin pinpoint-action pinpoint-pin`,"Add Pin")}${send(null,`${icon("arrow")}<span>Send Queue</span>`,`cta reference-send ${cls}-send pinpoint-action pinpoint-send`)}`;
   const tally = () => `<header class="reference-header">${logo()}${gear()}</header><div class="tally-summary">${queue(null,countBody(),"reference-count tally-count")}${live()}</div><div class="tally-actions">${actions("tally")}</div>${shortcutLine("tally-shortcut")}`;
-  const minimal = () => `<header class="reference-header">${logo()}${gear()}</header><div class="minimal-body"><div class="minimal-summary">${queue(null,countBody(),"reference-count minimal-count")}${live()}</div><div class="minimal-actions">${actions("minimal")}</div></div>${shortcutLine("minimal-shortcut")}`;
   const layouts = {
     "vector-a": compact,
     "relay-a": compact,
     "tally-a": tally,
-    "minimal-a": minimal,
   };
   const letter = String.fromCharCode(97+appearance.layout);
   const layout = world.layouts[appearance.layout];
