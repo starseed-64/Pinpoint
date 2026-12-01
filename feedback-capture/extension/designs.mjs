@@ -55,7 +55,7 @@ const originalWorlds = [
       { retired:true, replacedBy:0, name:"Graphite / Lime", bg:"#121411", panel:"#1c211a", fg:"#f3f8ec", muted:"#b0bba5", line:"#3a4433", accent:"#c8ff3d", on:"#162000", soft:"#27301f", scheme:"dark" },
     ],
     layouts: [
-      { name:"Solid pair", w:340, h:322, fluid:true, description:"Both actions share the solid accent fill: Add Pin beside Send Queue, under a very large Queue count.", tradeoff:"The two buttons carry the same weight; only the icon and label tell them apart." },
+      { name:"Solid pair", w:340, h:316, fluid:true, description:"Both actions share the solid accent fill: Add Pin beside Send Queue, under a very large Queue count.", tradeoff:"The two buttons carry the same weight; only the icon and label tell them apart." },
     ],
   },
 ];

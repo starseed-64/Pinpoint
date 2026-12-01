@@ -449,6 +449,11 @@ test("Tally shows the count, a keyboard shortcut icon and two side-by-side actio
     assert.equal(await page.locator(".tally-pin").textContent().then(text=>text.trim()),"Add Pin");
     const strokes=await page.evaluate(()=>({send:parseFloat(getComputedStyle(document.querySelector(".tally-send .icon")).strokeWidth)*document.querySelector(".tally-send .icon").getBoundingClientRect().width/24,other:parseFloat(getComputedStyle(document.querySelector(".icon-btn .icon")).strokeWidth)}));
     assert(strokes.send>=2.2&&strokes.send<=3.4,`the send arrow is about 1px heavier (${strokes.send.toFixed(2)}px)`);
+    const fit=await page.evaluate(()=>{const count=document.querySelector(".tally-count"),number=count.querySelector("strong").getBoundingClientRect(),shortcut=getComputedStyle(document.querySelector(".tally-shortcut")).color,muted=getComputedStyle(document.documentElement).getPropertyValue("--muted").trim();return {hover:count.getBoundingClientRect().width,number:number.width,labelTop:getComputedStyle(count.querySelector("span")).top,labelLeft:getComputedStyle(count.querySelector("span")).left,pinHeight:document.querySelector(".tally-pin").getBoundingClientRect().height,shortcut,muted};});
+    assert(fit.hover<=fit.number+24,`the hover area hugs the count (${fit.hover}px for a ${fit.number}px number)`);
+    assert.deepEqual([fit.labelTop,fit.labelLeft],["-2px","3px"],"in Queue sits 3px right and 2px up");
+    assert.equal(fit.pinHeight,50,"the buttons are shorter");
+    assert.notEqual(fit.shortcut,fit.muted,"the shortcut line has its own subdued colour");
     const [pin,send]=[await look(".tally-pin"),await look(".tally-send")];
     if (layout===0) assert.deepEqual(send,pin,"the solid pair matches the delivered design");
     else assert(send.background!==pin.background||send.shadow!==pin.shadow,`${tally.themes[palette].name}/${tally.layouts[layout].name}: Send looks different from capture`);
@@ -1550,6 +1555,8 @@ test("the page label shows the website title on one truncated line with a magnif
   const label = await page.evaluate(() => { const read = (selector) => { const style = getComputedStyle(document.querySelector(selector)); return [style.fontSize, style.fontWeight]; }; return { count: read(".reference-count > span"), status: read(".reference-context .live"), page: read(".reference-context .project"), shortcut: read(".reference-shortcut") }; });
   assert.deepEqual([label.count, label.status, label.page, label.shortcut], [label.status, label.status, label.status, label.status], "the label, status, page and shortcut share one size and weight");
   assert.equal(await page.locator(".reference-shortcut .shortcut-icon").evaluate((icon) => getComputedStyle(icon).maskImage.includes("keyboard-icon.svg")), true);
+  const rhythm = await page.evaluate(() => ({ gap: getComputedStyle(document.querySelector(".reference-shortcut")).marginTop, labelTop: getComputedStyle(document.querySelector(".reference-count > span")).top, size: getComputedStyle(document.querySelector(".reference-count strong")).fontSize }));
+  assert.deepEqual([rhythm.gap, rhythm.labelTop, rhythm.size], ["2px", "2px", "70px"], "the shortcut sits 2px lower, the label 2px lower, and the number spans status top to shortcut bottom");
   assert.equal(await page.locator(".reference-popup").evaluate((root) => { const copy = root.cloneNode(true); copy.querySelectorAll(".design-sr").forEach((node) => node.remove()); return copy.textContent.includes("Shortcut"); }), false, "the word Shortcut is replaced by an icon");
 });
 

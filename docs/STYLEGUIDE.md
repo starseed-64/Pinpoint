@@ -127,7 +127,7 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Three final themes and cohesive Queue (v0.1.17)
+## Three final themes and cohesive Queue (v0.1.18)
 
 **Vector**, **Terminal** (the green, retro-terminal theme, id `relay`) and **Tally** are the
 three themes. All share a 24px rounded shell, a square gear, a large clickable Queue
@@ -142,7 +142,9 @@ three-line label "in your / current / Queue", and to its right three lines: conn
 status, the current page's title (one line, ending in an ellipsis when too long, with a
 magnifier icon) and the shortcut, drawn with a keyboard icon instead of the word
 "Shortcut". The label, status, page and shortcut share one 12px, weight-500 style. The
-status circle and the icons are all 14px. The count sits in a fixed 168px column; in Vector
+status circle and the icons are all 14px. The count is sized (70px in Vector, 67px in Terminal) so its digits run from the top of the
+"Agent Connected" text to the bottom of the shortcut text, with the label 2px lower and
+the shortcut line 2px below the page line. The count sits in a fixed 168px column; in Vector
 the status block is nudged 15px to the left. "Agent Connected" is informational, not a
 button; it only becomes a retry button when offline. Terminal is a retro terminal:
 monospace throughout, a `> PINPOINT_` prompt, `[ok]`/`[!!]` status tags, a `$` before the
@@ -154,7 +156,9 @@ Tally is a 340px centered column: wordmark and gear, an 88px light count with
 "in Queue", **Add Pin** and **Send Queue** side by side, and a keyboard-icon shortcut
 line. Tally shows no "Agent Connected" line; the status only appears (and the popup
 grows) when the Queue is offline. The accessible name is still "Send Queue To Agent".
-Tally has one layout: both actions use the solid accent fill. The earlier Minimal theme
+Tally has one layout: both actions use the solid accent fill, 50px tall. The count's hover
+highlight hugs the number, "in Queue" sits 3px right and 2px up, and the shortcut line is a
+quieter tone than the other muted text. The earlier Minimal theme
 was retired; a saved Minimal selection moves to Vector.
 
 Controls in Tally have 14px corners. Select Element and Add Pin use the
