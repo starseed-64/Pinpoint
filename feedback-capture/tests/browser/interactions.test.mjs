@@ -322,7 +322,7 @@ test("Vector and Relay match the reference grid, retain rounded controls, and ha
     designContext.pageTitle="Your active project";
   });
   let referenceGeometry;
-  for (const world of mainWorlds.filter(world=>world.id!=="tally")) for (let palette=0;palette<world.themes.length;palette++) {
+  for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) for (let palette=0;palette<world.themes.length;palette++) {
     await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:world.id,layout:0,palette});
     for (count of [0,1,5,9999999]) {
       await page.evaluate(()=>refreshCount());
@@ -442,12 +442,12 @@ test("Tally offers five Send Queue To Agent styles that stay visibly different f
     assert.equal(await page.locator(".tally-count strong").textContent(),"05");
     assert.equal((await page.locator(".tally-shortcut").textContent()).trim(),"Shortcut: ⌥ + ⇧ + P");
     assert.match(await page.locator(".tally-pin .target").evaluate(icon=>getComputedStyle(icon).maskImage),/select-icon\.png/,"capture uses the supplied select icon");
-    assert.equal(await page.locator(".tally-pin").textContent().then(text=>text.trim()),"Add new Element");
+    assert.equal(await page.locator(".tally-pin").textContent().then(text=>text.trim()),"Add Pin");
     const [pin,send]=[await look(".tally-pin"),await look(".tally-send")];
     if (layout===0) assert.deepEqual(send,pin,"the solid pair matches the delivered design");
     else assert(send.background!==pin.background||send.shadow!==pin.shadow,`${tally.themes[palette].name}/${tally.layouts[layout].name}: Send looks different from capture`);
     const box=await page.locator(".reference-popup").evaluate(root=>({overflow:root.scrollWidth>root.clientWidth||root.scrollHeight>root.clientHeight,width:root.getBoundingClientRect().width,radius:parseFloat(getComputedStyle(root).borderRadius)}));
-    assert.deepEqual(box,{overflow:false,width:320,radius:24});
+    assert.deepEqual(box,{overflow:false,width:340,radius:24});
   }
 });
 
@@ -464,7 +464,7 @@ test("the live design playground picks real elements and saves separate fixes in
   await page.goto(`${baseUrl}/design`);
   const popup=page.frameLocator("#popup");
   const settings=page.frameLocator("#settings");
-  assert.equal(await page.locator("#curated-worlds button").count(),3);
+  assert.equal(await page.locator("#curated-worlds button").count(),4);
   assert.equal(await page.locator("#design-archive").count(),0,"retired themes are gone");
   for(const [index,world]of designWorlds.entries()){
     await page.locator(`.world-picker [data-design="${world.id}"]`).click();
@@ -491,8 +491,8 @@ test("the live design playground picks real elements and saves separate fixes in
   assert.equal(invalid.status,400);
 });
 
-test("only the three final themes remain; retired choices migrate persistently and new users start with Vector", async (t) => {
-  const expected = ["vector","relay","tally"];
+test("only the four final themes remain; retired choices migrate persistently and new users start with Vector", async (t) => {
+  const expected = ["vector","relay","tally","minimal"];
   const page = await popupPage(t,true,"popup.html",{appearance:{design:"tack",layout:1,palette:2}});
   await page.locator('.p[data-world="vector"]').waitFor();
   assert.deepEqual(await page.locator("#design-choice option").evaluateAll(options=>options.map(option=>option.value)),expected);
@@ -848,6 +848,127 @@ test("fixes can be saved from local file pages, and older file routes in the ind
   assert.equal((await listed.json()).items.length, 3);
 });
 
+test("saving a fix plays a checkmark confirmation, and reduced motion shows it without animation", async (t) => {
+  for (const reducedMotion of ["no-preference","reduce"]) {
+    const page = await capturePage(t);
+    await page.emulateMedia({ reducedMotion });
+    await page.locator("#submit").click();
+    await (await captureControl(page, "textarea")).fill("Make this button red");
+    await (await captureControl(page, ".save")).click();
+    await page.waitForFunction(() => window.captureShadow.querySelector(".done[data-show]"));
+    const state = await page.evaluate(() => {
+      const done = window.captureShadow.querySelector(".done");
+      const style = getComputedStyle(done);
+      return {
+        display: style.display,
+        animated: done.getAnimations({ subtree: true }).filter((animation) => animation.constructor.name === "CSSAnimation").length,
+        text: done.textContent,
+        covers: Math.abs(done.getBoundingClientRect().width - window.captureShadow.querySelector(".panel").getBoundingClientRect().width) <= 3,
+      };
+    });
+    assert.equal(state.display, "flex");
+    assert.match(state.text, /Added to your Queue/);
+    assert.equal(state.covers, true, "the confirmation covers the whole panel");
+    if (reducedMotion === "reduce") assert.equal(state.animated, 0);
+    else assert(state.animated >= 3, "disc, tick and ring animate");
+    await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+  }
+});
+
+test("removed-fix confirmation disappears after three seconds, History Fixes never gets a focus frame, and screenshots carry no highlight frame", async (t) => {
+  const saved = await fetch(`${baseUrl}/api/feedback`, { method: "POST", body: JSON.stringify({ page: { url: "https://example.test" }, element: { selector: "#hero" }, comment: "Remove me soon" }) });
+  assert.equal(saved.status, 201);
+  const { name: savedName } = await saved.json();
+  const probe = await newPage(t);
+  await probe.goto(baseUrl);
+  const image = await probe.evaluate(() => { const canvas = document.createElement("canvas"); canvas.width = 800; canvas.height = 500; const context = canvas.getContext("2d"); context.fillStyle = "#336699"; context.fillRect(0, 0, 800, 500); return canvas.toDataURL("image/png").split(",")[1]; });
+  assert.equal((await fetch(`${baseUrl}/api/screenshot?name=${encodeURIComponent(savedName)}`, { method: "PUT", headers: { "Content-Type": "image/png", "X-Pinpoint-Selection": JSON.stringify({ x: .2, y: .2, width: .5, height: .5 }) }, body: Buffer.from(image, "base64") })).status, 200);
+  const page = await newPage(t);
+  await page.goto(baseUrl);
+  await page.locator(".feedback-item").waitFor();
+  const frame = await page.locator(".fix-shot-frame").evaluate((element) => getComputedStyle(element).borderTopColor);
+  const outline = await page.locator(".screenshot-selection rect").evaluate((rect) => getComputedStyle(rect).stroke);
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-fill").trim());
+  assert.notEqual(frame, `rgb(${accent.slice(1).match(/../g).map((value) => parseInt(value, 16)).join(", ")})`, "the screenshot border is not the highlight colour");
+  assert.notEqual(outline, "none", "only the selected element is outlined");
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.locator("#history-title").click();
+  await page.locator("#history-title").selectText();
+  assert.equal(await page.locator("#history-title").evaluate((title) => getComputedStyle(title).outlineStyle), "none");
+  assert.equal(parseFloat(await page.locator("#history-count").evaluate((count) => getComputedStyle(count).marginLeft)) >= 12, true, "the count is spaced from History Fixes");
+  await page.getByRole("button", { name: /^Remove / }).click();
+  await page.locator("#queue-status").filter({ hasText: "Fix removed." }).waitFor();
+  const started = Date.now();
+  await page.waitForFunction(() => document.querySelector("#queue-status").textContent === "", undefined, { timeout: 5000 });
+  const elapsed = Date.now() - started;
+  assert(elapsed >= 2000 && elapsed <= 3800, `the confirmation lasts about three seconds (${elapsed}ms)`);
+});
+
+test("popup status uses the native hover tooltip, counts highlight like the gear, and nothing scrolls", async (t) => {
+  const page = await popupPage(t, true, "popup.html", { appearance: curatedDefault });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/feedback?count=1", (route) => route.fulfill({ json: { count: 5 } }));
+  for (const appearance of mainAppearances) {
+    await page.evaluate(async (value) => { await saveAppearance(value); await refreshCount(); }, appearance);
+    assert.equal(await page.locator("#connection-indicator").getAttribute("title"), "Your local Queue is connected to your Agent");
+    assert.equal(await page.locator("#connection-help").evaluate((help) => help.getBoundingClientRect().width <= 1), true, "no custom tooltip box exists");
+    for (const selector of ['[data-action="settings"]', '[data-action="pin"]', '[data-action="send"]', '[data-action="queue"]']) {
+      assert((await page.locator(selector).first().getAttribute("title")).length > 0, `${appearance.design} ${selector} has a native tooltip`);
+    }
+    if (appearance.design !== "relay") assert.equal(await page.locator(".p .brand-logo").evaluate((logo) => getComputedStyle(logo).marginLeft), "3px", `${appearance.design} logo is nudged 3px right`);
+    const count = page.locator(".reference-count");
+    const rest = await count.evaluate((button) => ({ background: getComputedStyle(button).backgroundColor, decoration: getComputedStyle(button.querySelector("span")).textDecorationLine, radius: parseFloat(getComputedStyle(button).borderRadius) }));
+    await count.hover();
+    const hover = await count.evaluate((button) => ({ background: getComputedStyle(button).backgroundColor, decoration: getComputedStyle(button.querySelector("span")).textDecorationLine, radius: parseFloat(getComputedStyle(button).borderRadius) }));
+    assert.notEqual(hover.background, rest.background, `${appearance.design} count shows a background on hover`);
+    assert.equal(hover.decoration, "none", "the Queue label is never underlined");
+    assert(hover.radius >= 10, "the hover shape is a rounded rectangle");
+    await page.mouse.move(0, 599);
+    const scroll = await page.evaluate(() => ({ overflow: getComputedStyle(document.documentElement).overflowY, fits: document.documentElement.scrollHeight <= document.documentElement.clientHeight + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 }));
+    assert.equal(scroll.overflow, "hidden", `${appearance.design} cannot scroll`);
+    assert.equal(scroll.fits, true, `${appearance.design} content fits without a scrollbar`);
+  }
+  for (const design of ["vector", "relay"]) {
+    await page.evaluate(async (value) => { await saveAppearance(value); await refreshCount(); }, { design, layout: 0, palette: 0 });
+    const metrics = await page.evaluate(() => {
+      const read = (selector) => { const element = document.querySelector(selector); const before = getComputedStyle(element, "::before"); return { size: getComputedStyle(element).fontSize, weight: getComputedStyle(element).fontWeight, icon: [before.width, before.height] }; };
+      return { live: read(".reference-context .live"), project: read(".reference-context .project"), button: getComputedStyle(document.querySelector(".reference-pin")).fontSize };
+    });
+    assert.equal(metrics.live.size, metrics.project.size, `${design}: status and page share a type size`);
+    assert.equal(metrics.live.weight, metrics.project.weight, `${design}: ${JSON.stringify(metrics)}`);
+    assert.equal(metrics.live.size, metrics.button, `${design}: they match the button labels`);
+    if (design === "vector") assert.deepEqual(metrics.live.icon, metrics.project.icon, "status and page icons are the same size");
+  }
+});
+
+test("Relay reads as a retro terminal and the frame setting switches every theme between outline and glass", async (t) => {
+  const page = await popupPage(t, true, "popup.html", { appearance: { design: "relay", layout: 0, palette: 3 } });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/feedback?count=1", (route) => route.fulfill({ json: { count: 5 } }));
+  await page.evaluate(() => refreshCount());
+  assert.match(await page.locator(".reference-popup").evaluate((root) => getComputedStyle(root).fontFamily), /mono/i);
+  assert.equal(await page.locator(".reference-context .live").evaluate((live) => getComputedStyle(live, "::before").content), '"[ok]"');
+  assert.equal(await page.locator(".reference-context .project").evaluate((project) => getComputedStyle(project, "::before").content), '"$"');
+  assert.equal(await page.locator(".reference-manifest span").evaluate((title) => getComputedStyle(title, "::before").content), '"> "');
+  assert.equal(await page.locator(".reference-popup").evaluate((root) => getComputedStyle(root, "::after").backgroundImage.includes("repeating-linear-gradient")), true, "scanlines");
+  assert.equal(await page.locator("#connection-status").textContent(), "Agent Connected", "the words themselves are unchanged");
+  for (const appearance of mainAppearances) {
+    await page.evaluate(async (value) => { await saveAppearance(value); await refreshCount(); }, appearance);
+    await page.evaluate(() => saveFrame("outline"));
+    await page.waitForTimeout(80);
+    const outline = await page.locator(".reference-popup").evaluate((root) => ({ filter: getComputedStyle(root).backdropFilter, background: getComputedStyle(root).backgroundColor }));
+    await page.evaluate(() => saveFrame("glass"));
+    await page.waitForTimeout(80);
+    const glass = await page.locator(".reference-popup").evaluate((root) => ({ filter: getComputedStyle(root).backdropFilter, background: getComputedStyle(root).backgroundColor, radius: parseFloat(getComputedStyle(root).borderRadius) }));
+    assert.equal(outline.filter, "none");
+    assert.match(glass.filter, /blur\(/, `${appearance.design} glass blurs softly`);
+    assert.match(glass.background, /\/ ?0?\.\d+|rgba\(.*0?\.\d+\)/, `${appearance.design} glass is translucent: ${glass.background}`);
+    assert.equal(glass.radius, 24);
+    assert.equal(await page.evaluate(() => window.stored.frame), "glass");
+  }
+  await page.evaluate(() => saveFrame("outline"));
+});
+
 test("save failures retain the description and allow a retry that saves one complete report", async (t) => {
   const page = await capturePage(t);
   let attempts = 0;
@@ -940,6 +1061,7 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
     const list = document.querySelector("#feedback-list");
     return Boolean(list && (list.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING));
   }), true, "the storage note sits below the list");
+  assert.equal(await page.locator(".storage-note").evaluate(note => document.querySelector("#history-fixes").compareDocumentPosition(note) & 4), 4, "the storage note comes after History Fixes");
   const comment = "First line\n\nSecond line";
   const response = await fetch(`${baseUrl}/api/feedback`, {
     method: "POST",
@@ -1001,8 +1123,9 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
     page.locator("#copy-brief").boundingBox(),
   ]);
   assert(clearBox.x + clearBox.width < fixAllBox.x, "Clear Inbox sits left of Send to Agent");
-  const [lastCardBox, noteBox] = await Promise.all([page.locator(".feedback-item").last().boundingBox(), page.locator(".storage-note").boundingBox()]);
-  assert(Math.abs(noteBox.y - (lastCardBox.y + lastCardBox.height) - 34) <= 1, "the storage note sits 34px below the last entry");
+  const [historyBox, noteBox] = await Promise.all([page.locator("#history-fixes").boundingBox(), page.locator(".storage-note").boundingBox()]);
+  assert(noteBox.y >= historyBox.y + historyBox.height, "the storage note is the very last thing on the page");
+  assert(Math.abs(noteBox.y - (historyBox.y + historyBox.height) - 34) <= 1, "the storage note sits 34px below History Fixes");
   const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
   assert(Math.abs(noteBox.x + noteBox.width / 2 - viewportWidth / 2) <= 1, "the storage note is horizontally centered");
   await page.getByRole("button", { name: `Remove ${name}`, exact: true }).click();
@@ -1103,7 +1226,7 @@ test("the compact Pinpoint popup counts fixes, sends the full batch, and preserv
   await page.locator("#settings-view").waitFor({ state: "visible" });
   assert.equal(await page.locator("#main-view").isHidden(), true);
   assert.equal(await page.locator("#settings-view #connection-status").count(), 0, "settings do not duplicate the main status");
-  assert.deepEqual(await page.locator("#settings-view").evaluate((view) => [...view.querySelectorAll("legend, h2")].map((heading) => heading.textContent)), ["Design studio", "Color theme", "Theme", "Shortcut"], "design and color choices come before the shortcut");
+  assert.deepEqual(await page.locator("#settings-view").evaluate((view) => [...view.querySelectorAll("legend, h2")].map((heading) => heading.textContent)), ["Design studio", "Color theme", "Frame", "Theme", "Shortcut"], "design and color choices come before the shortcut");
   assert.equal(await page.locator("#settings-view").isVisible(), true);
   await page.getByRole("radio", { name: "Light" }).check();
   await page.getByText("Theme synced with Queue.", { exact: true }).waitFor();

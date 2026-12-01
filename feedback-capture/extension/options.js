@@ -91,6 +91,7 @@ resetAllButton.addEventListener("click", async () => {
     const library = await designReady;
     await saveAppearance(library.curatedDefault);
     await browser.storage.local.clear();
+    applyFrame("outline");
     await applyAppearance(library.curatedDefault);
     await browser.commands.reset(commandName);
     applyTheme(settingDefaults.theme);

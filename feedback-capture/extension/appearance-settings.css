@@ -13,7 +13,10 @@
 .palette-option i { display:block; flex:none; width:26px; height:20px; border:1px solid var(--muted); border-radius:4px; background:linear-gradient(110deg,var(--swatch-bg) 50%,var(--swatch-accent) 51%); }
 .palette-option input:checked + span { border-color:var(--text); background:var(--button-fill); box-shadow:inset 3px 0 var(--text); }
 .palette-option input:focus-visible + span { outline:2px solid var(--text); outline-offset:3px; }
-#design-description { margin:12px 0 0; color:var(--muted); font:12px/1.5 var(--font-sans); }
+#frame-choice { display:grid; gap:7px; }
+.frame-swatch { background:none !important; }
+.frame-swatch[data-frame-swatch="outline"] { border:2px solid var(--text) !important; border-radius:6px !important; }
+.frame-swatch[data-frame-swatch="glass"] { border:1px solid color-mix(in srgb,var(--text),transparent 70%) !important; border-radius:8px !important; background:linear-gradient(135deg,color-mix(in srgb,var(--text),transparent 62%),color-mix(in srgb,var(--text),transparent 90%)) !important; box-shadow:inset 0 1px 0 color-mix(in srgb,#fff,transparent 40%); }
 .settings > [data-appearance-settings] { padding:24px 0; border-bottom:1px solid var(--glass-border); }
 #settings-view { max-height:570px; overflow-y:auto; padding:2px 6px 6px 2px; scrollbar-width:thin; }
 #settings-view [data-appearance-settings] { margin:16px 0; }

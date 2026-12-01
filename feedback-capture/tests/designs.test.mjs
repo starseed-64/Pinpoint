@@ -36,9 +36,9 @@ test("live layouts escape external page context and saved feedback", () => {
   }
 });
 
-test("only the three final themes remain, each with a dark and a bright palette", () => {
-  assert.deepEqual(designWorlds.map(world => world.id),["vector","relay","tally"]);
-  assert.deepEqual(mainAppearances.map(appearance => appearance.design),["vector","relay","tally"]);
+test("only the four final themes remain, each with a dark and a bright palette", () => {
+  assert.deepEqual(designWorlds.map(world => world.id),["vector","relay","tally","minimal"]);
+  assert.deepEqual(mainAppearances.map(appearance => appearance.design),["vector","relay","tally","minimal"]);
   for (const world of designWorlds) {
     assert.deepEqual([...new Set(world.themes.map(theme => theme.scheme))].sort(), ["dark", "light"], `${world.name} needs both a dark and a bright theme`);
   }
@@ -70,8 +70,8 @@ test("retired selections are recognized for migration, but corrupt and unknown s
 });
 
 test("Vector and Relay share one compact composition and migrate previous layouts without losing color choices", () => {
-  assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay","tally"]);
-  for (const world of mainWorlds.filter(world=>world.id !== "tally")) {
+  assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay","tally","minimal"]);
+  for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) {
     assert.equal(world.layouts.length,1);
     for (const layout of [1,2]) for (let palette=0;palette<world.themes.length;palette++) {
       assert.deepEqual(getAppearanceMigration({design:world.id,layout,palette}),{design:world.id,layout:0,palette});
@@ -82,7 +82,7 @@ test("Vector and Relay share one compact composition and migrate previous layout
   }
   assert.equal(getAppearanceMigration({design:"tally",layout:2,palette:1}),undefined,"Tally's button styles are real layouts, never migrated away");
   assert.deepEqual(getAppearanceMigration({design:"duet",layout:0,palette:1}),mainAppearances[0],"a removed theme falls back to the default");
-  for (const appearance of mainAppearances.filter(appearance=>appearance.design !== "tally")) {
+  for (const appearance of mainAppearances.filter(appearance=>["vector","relay"].includes(appearance.design))) {
     const html=renderDesign(appearance,{mode:"ready",count:5,guidance:"",host:"open.spotify.com",pageTitle:"Spotify",shortcut:"⌥⇧P"});
     assert(html.includes('class="reference-header"'));
     assert(html.includes('class="reference-summary"'));
@@ -99,10 +99,19 @@ test("Tally leads with the count and styles Send Queue To Agent differently from
     const html = renderDesign({design:"tally",layout,palette:0},{mode:"ready",count:5,guidance:"",host:"example.test",pageTitle:"Example",shortcut:"⌥⇧P"});
     assert(html.includes(`tally-${String.fromCharCode(97+layout)}`));
     assert(html.includes('>05</strong>') && html.includes("in Queue"));
-    assert(html.includes('aria-label="Add new Element"') && html.includes('class="target"'), "capture uses the select icon, not a plus");
+    assert(html.includes('aria-label="Add Pin"') && html.includes('class="target"'), "capture uses the select icon, not a plus");
     assert(html.includes("Shortcut: <span>⌥ + ⇧ + P</span>"));
     assert(!html.includes('M12 5v14M5 12h14'), "no plus icon remains");
   }
+});
+
+test("Minimal puts the count left and the two actions stacked on the right", () => {
+  const html = renderDesign({design:"minimal",layout:0,palette:0},{mode:"ready",count:4,guidance:"",host:"example.test",pageTitle:"Example",shortcut:"⌥⇧P"});
+  assert(html.indexOf('class="minimal-summary"') < html.indexOf('class="minimal-actions"'));
+  assert(html.includes(">04</strong>") && html.includes("in Queue") && html.includes("Shortcut: <span>⌥ + ⇧ + P</span>"));
+  assert(html.indexOf('data-action="pin"') < html.indexOf('data-action="send"'), "Add Pin sits above Send Queue To Agent");
+  assert(html.includes('title="Your local Queue is connected to your Agent"'), "the status uses the native hover tooltip");
+  assert(html.includes('width:380px'), "same width as the compact themes");
 });
 
 test("handoff and agent status use the same names in every layout", () => {

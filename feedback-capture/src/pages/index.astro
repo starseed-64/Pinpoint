@@ -46,7 +46,6 @@ const theme = await readTheme();
       <section class="inbox" aria-labelledby="page-title">
         <p id="queue-status" role="status" aria-live="polite"></p>
         <div class="feedback-list" id="feedback-list" aria-live="polite"></div>
-        <p class="storage-note">All reported fixes are locally stored <button class="folder-link" id="open-folder" type="button" aria-label="Open the Queue folder" title="Open the Queue folder">here</button> inside your project folder</p>
       </section>
       <section id="history-fixes" class="history-section" aria-labelledby="history-title">
         <div class="history-section-heading"><div><p class="section-eyebrow">KEEP THE CONTEXT</p><h2 id="history-title" tabindex="-1">History Fixes <span id="history-count">0</span></h2></div></div>
@@ -54,6 +53,7 @@ const theme = await readTheme();
         <p id="history-status" role="status" aria-live="polite"></p>
         <div id="history-list"><p>Loading fix history…</p></div>
       </section>
+      <p class="storage-note">All reported fixes are locally stored <button class="folder-link" id="open-folder" type="button" aria-label="Open the Queue folder" title="Open the Queue folder">here</button> inside your project folder</p>
     </main>
     <dialog class="card confirm-dialog" id="clear-dialog" aria-labelledby="clear-title">
       <div class="confirm-content">
@@ -78,6 +78,14 @@ const theme = await readTheme();
   const history=historyUI();
   const list = document.getElementById("feedback-list");
   const status = document.getElementById("queue-status");
+  let statusTimer = 0;
+  /** Shows a short confirmation that disappears by itself. */
+  function flashStatus(message: string, milliseconds = 3000) {
+    if (!status) return;
+    status.textContent = message;
+    clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(() => { if (status.textContent === message) status.textContent = ""; }, milliseconds);
+  }
   const count = document.getElementById("item-count");
   const copyButton = document.querySelector<HTMLButtonElement>("#copy-brief");
   const clearButton = document.querySelector<HTMLButtonElement>("#clear-inbox");
@@ -113,7 +121,7 @@ const theme = await readTheme();
       if (!response.ok) throw new Error(result.error ?? "Could not save the fix.");
       editing = undefined;
       await reload();
-      if (status) status.textContent = "Fix updated.";
+      flashStatus("Fix updated.");
     } catch (error) {
       if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
     } finally {
@@ -165,7 +173,7 @@ const theme = await readTheme();
           const response = await fetch(`/api/feedback?name=${encodeURIComponent(item.name)}`, { method: "DELETE" });
           if (!response.ok) throw new Error("Could not remove the fix. Refresh Queue and try again.");
           await reload();
-          if (status) status.textContent = "Fix removed.";
+          flashStatus("Fix removed.");
         } catch (error) {
           if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
         } finally {
@@ -495,7 +503,7 @@ const theme = await readTheme();
   .feedback-item pre, .edit-form { background: var(--code-bg); }
   .feedback-item pre { overflow: auto; max-height: 360px; margin: 0; padding: 17px; color: var(--muted); font: 12px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .fix-shot-wrap { margin:0; padding:0 17px 17px; background:var(--code-bg); }
-  .fix-shot-frame { position:relative; display:block; width:max-content; max-width:100%; overflow:hidden; border:1px solid var(--accent-fill); border-radius:10px; line-height:0; }
+  .fix-shot-frame { position:relative; display:block; width:max-content; max-width:100%; overflow:hidden; border:1px solid var(--glass-border); border-radius:10px; line-height:0; }
   .fix-shot-frame:focus-visible { outline:2px solid var(--accent-fill); outline-offset:3px; }
   .fix-shot { display:block; width:auto; max-width:100%; max-height:240px; height:auto; object-fit:contain; }
   .screenshot-selection { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -556,8 +564,8 @@ const theme = await readTheme();
   .history-section-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
   .section-eyebrow { margin:0 0 9px; color:var(--muted); font:10px var(--font-mono); letter-spacing:.06em; }
   #history-title { margin:0; font-size:28px; font-weight:500; letter-spacing:-.04em; }
-  #history-title:focus { outline:2px solid var(--accent-fill); outline-offset:6px; border-radius:4px; }
-  #history-count { padding:4px 8px; border:1px solid var(--glass-border); border-radius:7px; color:var(--muted); font:12px var(--font-mono); vertical-align:middle; }
+  #history-title:focus { outline:none; }
+  #history-count { margin-left:14px; padding:4px 8px; border:1px solid var(--glass-border); border-radius:7px; color:var(--muted); font:12px var(--font-mono); vertical-align:middle; }
   .history-guidance { max-width:700px; margin:15px 0 24px; color:var(--muted); font-size:12px; line-height:1.75; }
   #history-status:not(:empty) { padding:12px 15px; border:1px solid var(--glass-border); border-radius:11px; background:var(--glass-fill); color:var(--text); font-size:12px; overflow-wrap:anywhere; }
   #history-list { display:grid; gap:14px; }

@@ -52,6 +52,7 @@ function renderAppearancePopup() {
   message.textContent = text;
   queueLabel.textContent = designContext.mode === "ready" ? `Queue (${queuedCount} ${queuedCount === 1 ? "Fix" : "Fixes"})` : "Queue (?)";
   connectionHelp.textContent = designContext.guidance;
+  connectionIndicator.title = connectionTip();
   connectionStatus.dataset.state = designContext.mode === "ready" ? "connected" : designContext.mode;
   connectionStatus.textContent = currentAppearance.design === "classic"
     ? designContext.mode === "ready" ? "Agent is Connected" : designContext.mode === "checking" ? "Checking…" : "Agent is Offline"
@@ -70,6 +71,11 @@ document.addEventListener("appearancechange", () => {
   renderAppearancePopup();
 });
 
+/** The same native hover tooltip every other control uses. */
+function connectionTip() {
+  return designContext.mode === "ready" ? "Your local Queue is connected to your Agent" : designContext.guidance;
+}
+
 function setConnection(state, guidance) {
   designContext.mode = state === "connected" ? "ready" : state;
   designContext.guidance = `${guidance} This checks your local Queue, not a live agent chat.`;
@@ -77,6 +83,7 @@ function setConnection(state, guidance) {
   const agent = currentAppearance.design === "classic" ? "Agent is" : "Agent";
   connectionStatus.textContent = state === "connected" ? `${agent} Connected` : state === "checking" ? "Checking…" : `${agent} Offline`;
   connectionHelp.textContent = `${guidance} This checks your local Queue, not a live agent chat.`;
+  connectionIndicator.title = connectionTip();
 }
 
 function showQueueFailure(error) {
@@ -255,22 +262,9 @@ function bindMainActions() {
   for (const button of mainView.querySelectorAll("[data-action]")) {
     button.addEventListener("click", actions[button.dataset.action]);
   }
+  // Escape hides the classic hover help; hovering or focusing the status again shows it.
   for (const name of ["pointerenter", "focus"]) {
-    connectionIndicator.addEventListener(name, () => {
-      delete connectionIndicator.parentElement.dataset.helpHidden;
-      const surface = mainView.querySelector(".p");
-      if (!surface) return;
-      const bounds = surface.getBoundingClientRect();
-      const anchor = connectionIndicator.parentElement.getBoundingClientRect();
-      const tip = connectionHelp.getBoundingClientRect();
-      const left = Math.max(bounds.left + 12, Math.min(anchor.left, bounds.right - tip.width - 12));
-      const below = anchor.bottom + 6 + tip.height <= bounds.bottom - 12;
-      const top = below ? anchor.bottom + 6 : Math.max(bounds.top + 12, anchor.top - tip.height - 6);
-      connectionHelp.style.left = `${left - anchor.left}px`;
-      connectionHelp.style.right = "auto";
-      connectionHelp.style.top = `${top - anchor.top}px`;
-      connectionHelp.toggleAttribute("data-above", !below);
-    });
+    connectionIndicator.addEventListener(name, () => { delete connectionIndicator.parentElement.dataset.helpHidden; });
   }
 }
 bindMainActions();

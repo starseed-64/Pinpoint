@@ -34,7 +34,29 @@ async function applyAppearance(appearance) {
   document.dispatchEvent(new CustomEvent("appearancechange"));
 }
 
+function applyFrame(frame) {
+  document.documentElement.dataset.frame = frame === "glass" ? "glass" : "outline";
+  document.dispatchEvent(new CustomEvent("framechange"));
+}
+
+async function loadFrame() {
+  try {
+    applyFrame((await browser.storage.local.get({ frame: "outline" })).frame);
+  } catch (error) {
+    console.error("Pinpoint could not load the frame style.", error);
+    applyFrame("outline");
+  }
+  return document.documentElement.dataset.frame;
+}
+
+async function saveFrame(frame) {
+  if (!["outline", "glass"].includes(frame)) throw new Error("Unknown frame style.");
+  await browser.storage.local.set({ frame });
+  applyFrame(frame);
+}
+
 async function loadAppearance() {
+  await loadFrame();
   try {
     const stored = await browser.storage.local.get({ appearance: currentAppearance });
     const library = await designReady;
@@ -63,7 +85,7 @@ async function saveAppearance(appearance) {
   await browser.storage.local.set({ appearance });
   await applyAppearance(appearance);
   const statuses = document.querySelectorAll("[data-appearance-status]");
-  for (const status of statuses) status.textContent = "Interface saved. Syncing Queue colors…";
+  for (const status of statuses) status.textContent = "";
   const sync = async () => {
     try {
       await verifyInbox();
@@ -74,7 +96,7 @@ async function saveAppearance(appearance) {
       });
       if (!response.ok) throw new Error("Restart Queue to sync the new design colors.");
       if (JSON.stringify(appearance) === JSON.stringify(currentAppearance)) {
-        for (const status of statuses) status.textContent = "Interface saved. Queue colors synced.";
+        for (const status of statuses) status.textContent = "";
       }
     } catch (error) {
       console.error("Pinpoint could not sync the interface with Queue.", error);

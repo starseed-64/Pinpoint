@@ -127,33 +127,52 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Three final themes and cohesive Queue (v0.1.13)
+## Four final themes and cohesive Queue (v0.1.14)
 
-**Vector / Pink**, **Relay / Green** and **Tally / Count first** are the three
-themes. All share a 24px rounded shell, a square gear, a large clickable Queue
-count, connection status, **Send Queue To Agent**, and dark and bright palettes.
+**Vector / Pink**, **Relay / Green**, **Tally / Count first** and **Minimal / Balanced**
+are the four themes. All share a 24px rounded shell, a square gear, a large clickable
+Queue count, connection status, **Send Queue To Agent**, a shortcut hint and dark and
+bright palettes. The Pinpoint logo sits 3px in from the left edge in every theme.
 
 Vector and Relay use the compact 380 x 234 reference composition: count beside
-connection/page context, then **Add Pin** and **Send Queue To Agent**. Action
-corners are 11px in Vector and 8px in Relay. Relay uses a small open-manifest
-masthead, monospace numerals, uppercase labels, and dark controls on acid green.
+connection/page context, then **Add Pin** and **Send Queue To Agent**. The status and
+page labels share one type size, weight and 8px icon, matching the button labels.
+Relay is a retro terminal: monospace throughout, a `> PINPOINT_` prompt, `[ok]`/`[!!]`
+status tags, a `$` before the page, a block cursor after the count, faint scanlines and,
+on dark palettes, a soft phosphor glow. The words themselves never change; the prompts
+are drawn by CSS. Its fourth palette, Phosphor, is black with green type.
 
-Tally is a 320 x 416 centered column: wordmark and gear, an 88px light count
-with "in Queue" and the connection status beneath it, **Add new Element**,
-**Send Queue To Agent**, and a shortcut line. Its five layouts are five Send
-button styles, chosen under **Settings → Send button style**, so capture and
-handoff never look like the same button: *Solid pair* (as delivered), *Outline
-send*, *Soft send*, *Inverse send* and *Panel send*. The Queue's own send button
-follows the chosen style. Palettes: Ink / Hot Pink, Paper / Pink, Graphite / Lime.
+Tally is a 340 x 380 centered column: wordmark and gear, an 88px light count with
+"in Queue" and the status beneath it, **Add Pin** and **Send Queue To Agent** side by
+side (the longer label wraps to two lines), and a shortcut line. Its five layouts are
+five Send button styles, chosen under **Settings → Send button style**: *Solid pair*,
+*Outline send*, *Soft send*, *Inverse send* and *Panel send*. The Queue's own send
+button follows the chosen style.
 
-Select Element and Add Pin use the supplied
-[select icon](../feedback-capture/extension/select-icon.png) as a current-color
+Minimal is a 380 x 276 two-column composition: the count and status on the left,
+**Add Pin** above **Send Queue To Agent** on the right, and the shortcut centered below.
+
+Controls in Tally and Minimal have 14px corners. Select Element and Add Pin use the
+supplied [select icon](../feedback-capture/extension/select-icon.png) as a current-color
 mask; there is no plus icon.
 
-Motion is one simple language: a slight zoom (about 3% on hover and keyboard
-focus, 5% on the count, a small press-in on click, and a quick zoom-in when the
-count changes). Nothing loops or delays an action. Reduced-motion mode disables
-all of it. No compact popup fetches recent fixes; the count opens the full Queue.
+**Frame** (Settings → Design studio) switches every theme between *Outline* (the crisp
+frame) and *Glass*: a translucent, softly blurred surface with a hairline highlight and a
+gentle shadow, also applied to the on-page capture panel. How much of the page shows
+through the toolbar popup itself depends on Firefox and the operating system.
+
+Tooltips are the native hover tooltips on every control. The status reads "Your local
+Queue is connected to your Agent" when connected, and the recovery advice when offline.
+Hovering the Queue count draws the same rounded highlight as the gear; the label is
+never underlined. The popup never shows a scrollbar.
+
+Saving a fix covers the capture panel with an animated checkmark (a disc that zooms
+in, a drawn tick and one soft ring) before it closes.
+
+Motion is one simple language: a slight zoom (about 3% on hover and keyboard focus,
+a small press-in on click, a quick zoom-in when the count changes). Nothing loops or
+delays an action. Reduced-motion mode removes all of it, including the checkmark's
+animation. No compact popup fetches recent fixes; the count opens the full Queue.
 
 Retired themes (the eleven earlier studies and every older exploration) are gone.
 A saved selection of a retired theme migrates to Vector, and previously saved
@@ -161,6 +180,10 @@ Vector/Relay layout indices 1 and 2 migrate to the compact layout while keeping 
 palette index. These upgrades never touch fixes. Corrupt or unknown settings
 still report errors. New users start with Vector. Classic is not offered in the
 picker; its renderer and neutral Queue tokens remain for explicitly saved legacy settings.
+
+On the Queue page, "Fix removed." and "Fix updated." disappear after three seconds,
+screenshots carry no highlight frame (only the selected element is outlined), and
+History Fixes never shows a focus frame. The storage note is the last line on the page.
 
 Every popup layout uses the same product language: the status reads **Agent
 Connected** or **Agent Offline**, and the handoff reads **Send Queue To Agent**
