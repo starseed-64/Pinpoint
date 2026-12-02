@@ -283,7 +283,7 @@ test("the design studio builds every layout and palette with working actions and
         await page.locator("#send-to-agent").click();
         await page.locator("#message").filter({hasText:"Opened your coding agent in VS Code with 1 fix"}).waitFor();
         assert.equal(await page.evaluate(()=>window.copiedBrief),"","nothing is copied when the agent opens by itself");
-        assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/touchup\/SKILL\.md --add-file .*REQUEST\.md \S.*\d{4}.*\. This chat is named after that date and time\. The request is in the attached files\.$/);
+        assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/touchup\/SKILL\.md \S.*\d{4}.*\. Use the attached TouchUp skill to process my saved Pinpoint batch [a-f0-9-]{36}\. /);
       }
     }
   }
@@ -778,7 +778,7 @@ test("History persists submitted batches and requests a single rollback without 
   assert.equal(batches.length,1);
   const batch=batches[0];
   assert.equal(await page.evaluate(()=>window.copiedBrief),undefined,"nothing is copied when the agent opens by itself");
-  assert((await readFile(join(projectRoot, "TouchUp", ".pinpoint-history", batch.id, "REQUEST.md"), "utf8")).includes(`process my saved Pinpoint batch ${batch.id}`));
+  assert((await chatCalls()).at(-1).includes(`process my saved Pinpoint batch ${batch.id}`));
   assert(batch.fixes.every(fix=>fix.state==="submitted"));
   await page.getByRole("link",{name:"History",exact:true}).click();
   assert.equal(await page.evaluate(()=>document.activeElement.id),"history-title");
@@ -802,7 +802,7 @@ test("History persists submitted batches and requests a single rollback without 
   await page.getByRole("button",{name:`Request rollback for ${names[0]}`,exact:true}).click();
   await page.getByRole("button",{name:"Ask Agent to Roll Back",exact:true}).click();
   await page.locator("#history-status").filter({hasText:"Code is only reverted once the agent finishes"}).waitFor();
-  assert((await readFile(join(projectRoot, "TouchUp", ".pinpoint-history", batch.id, "REQUEST.md"), "utf8")).includes(`roll back fix ${names[0]} from Pinpoint batch ${batch.id}`));
+  assert((await chatCalls()).at(-1).includes(`roll back fix ${names[0]} from Pinpoint batch ${batch.id}`));
   assert.equal(await readFile(join(projectRoot,"src/history-fixture-0.txt"),"utf8"),"After 0\n");
   assert.equal(await readFile(join(projectRoot,"src/history-fixture-1.txt"),"utf8"),"After 1\n");
   await writeFile(join(projectRoot,"src/history-fixture-0.txt"),"Before 0\n");
@@ -813,7 +813,7 @@ test("History persists submitted batches and requests a single rollback without 
   await page.getByRole("button",{name:`Roll back batch ${batch.id}`,exact:true}).click();
   await page.getByRole("button",{name:"Ask Agent to Roll Back",exact:true}).click();
   await page.locator("#history-status").filter({hasText:"Opened your coding agent in VS Code to roll back 1 fix"}).waitFor();
-  assert((await readFile(join(projectRoot, "TouchUp", ".pinpoint-history", batch.id, "REQUEST.md"), "utf8")).includes(`roll back the applied fixes in Pinpoint batch ${batch.id}`));
+  assert((await chatCalls()).at(-1).includes(`roll back the applied fixes in Pinpoint batch ${batch.id}`));
   assert.equal((await history.inspectBatch(batch.id)).fixes.find(fix=>fix.name===names[1]).state,"applied");
   await fetch(`${baseUrl}/api/feedback?all=1`,{method:"DELETE"});
   await page.reload();

@@ -62,7 +62,7 @@ test("the agent skill installs itself, stays current, and keeps a hand-edited ea
 
 test("launching focuses this project's window, then opens an agent chat with the skill attached", async () => {
   const skill = (await ensureSkill()).path;
-  const result = await launchAgent(agentPrompt("batch", "12345678-1234-1234-1234-123456789abc", undefined, undefined, true), skill);
+  const result = await launchAgent(agentPrompt("batch", "12345678-1234-1234-1234-123456789abc"), skill);
   assert.deepEqual(result, { launched: true });
   const [focus, chat] = await calls();
   assert.equal(focus, project);
@@ -111,11 +111,7 @@ test("one handoff call saves the batch, installs the skill, and opens the agent;
   assert.equal(await readFile(installedSkillPath(), "utf8").then((text) => text.includes("name: touchup")), true);
   assert.equal((await calls()).length, 2);
   const batch = (await listHistory()).find((entry) => entry.id === result.batchId);
-  const chat = (await calls()).at(-1);
-  assert.ok(chat.includes(` ${batchTitle(batch.submittedAt)}. This chat is named after that date and time. The request is in the attached files.`), "the chat is titled like the batch in History");
-  const requestFile = join(project, "TouchUp", ".pinpoint-history", result.batchId, "REQUEST.md");
-  assert.ok(chat.includes(`--add-file ${requestFile} `), "the instructions are attached, not typed into the chat");
-  assert.match(await readFile(requestFile, "utf8"), new RegExp(`process my saved Pinpoint batch ${result.batchId}\\. Apply every fix without asking`));
+  assert.ok((await calls()).at(-1).includes(` ${batchTitle(batch.submittedAt)}. This chat is named after that date and time. Use the attached TouchUp skill`), "the chat is titled like the batch in History");
   assert.equal((await handoff({ request: post({ action: "rollback", batchId: result.batchId }) })).status, 409, "nothing applied means nothing to roll back");
 
   await writeFile(failFlag, "");

@@ -6,8 +6,8 @@ description: "Use when Pinpoint sends a saved batch (\"process my saved Pinpoint
 # Pinpoint feedback (compatible /TouchUp handoff)
 
 Pinpoint normally opens this chat for the user with a request such as "process my
-saved Pinpoint batch `<id>`" or "roll back ... batch `<id>`", usually written in an
-attached `REQUEST.md` beside this skill. The user types nothing. Treat that request exactly like the
+saved Pinpoint batch `<id>`" or "roll back ... batch `<id>`", with this skill
+attached. The user types nothing. Treat that request exactly like the
 `/TouchUp batch <id>` / `/TouchUp rollback <id>` commands below.
 
 Use this workflow when the user sends `/TouchUp` (or the request above), asks to process notes in `TouchUp/`, or wants to set up the kit in another project. `/TouchUp` means process the available note batch using this workflow.
