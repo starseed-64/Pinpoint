@@ -375,7 +375,10 @@ const theme = await readTheme();
       handoffCopied = true;
       render();
       const refreshed=await history.reload();
-      if (status) status.textContent = `${result.message}${refreshed?"":" History could not refresh; reload the page to retry."}`;
+      const outcome = `${result.message}${refreshed?"":" History could not refresh; reload the page to retry."}`;
+      // A launched agent needs no follow-up, so its confirmation clears itself; fallback instructions stay.
+      if (result.launched && refreshed) flashStatus(outcome);
+      else if (status) status.textContent = outcome;
     } catch(error) {
       console.error("Pinpoint could not submit its Queue.",error);
       if(status)status.textContent=error instanceof Error?error.message:"Could not submit the Queue. Retry.";

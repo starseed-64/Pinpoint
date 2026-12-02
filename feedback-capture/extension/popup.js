@@ -172,6 +172,8 @@ async function sendQueue() {
     const { sendToAgent } = await import("./handoff.mjs");
     const result = await sendToAgent(inboxUrl, { action: "submit" }, (text) => navigator.clipboard.writeText(text));
     message.textContent = result.message;
+    // A successful handoff needs no follow-up, so its confirmation clears itself; fallback instructions stay.
+    if (result.launched) setTimeout(() => { if (message.textContent === result.message) message.textContent = ""; }, 3000);
   } catch (error) {
     showActionError(error);
   } finally {

@@ -1143,6 +1143,9 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   assert.equal(await readFile(join(projectRoot, "TouchUp", name), "utf8"), "**Target:** #checkout\n**Type:** Media\n**Fix:** Edited fix\n");
   await page.locator("#copy-brief").click();
   await page.getByText("Opened your coding agent in VS Code with 1 fix. Nothing to paste.", { exact: false }).waitFor();
+  const sentAt = Date.now();
+  await page.locator("#queue-status").filter({ hasText: "Nothing to paste" }).waitFor({ state: "hidden", timeout: 5000 });
+  assert(Date.now() - sentAt > 2000, "the confirmation stays a few seconds");
   assert.equal(await page.evaluate(() => window.copiedBrief), "", "the request is not copied when the agent opens automatically");
   const [clearBox, fixAllBox] = await Promise.all([
     page.locator("#clear-inbox").boundingBox(),
@@ -1226,6 +1229,9 @@ test("the compact Pinpoint popup counts fixes, sends the full batch, and preserv
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
   await page.locator("#send-to-agent").click();
   await page.locator("#message").filter({ hasText: "Opened your coding agent in VS Code with 4 fixes. Nothing to paste." }).waitFor();
+  const sentAt = Date.now();
+  await page.locator("#message").filter({ hasText: "Nothing to paste" }).waitFor({ state: "hidden", timeout: 5000 });
+  assert(Date.now() - sentAt > 2000, "the confirmation stays a few seconds");
   assert.equal(await page.evaluate(() => window.copiedBrief), "", "one click, nothing to paste");
   assert.equal((await chatCalls()).length, 1);
   assert.equal((await (await fetch(`${baseUrl}/api/feedback`)).json()).items.length, 4, "handoff does not remove notes");
