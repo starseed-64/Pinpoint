@@ -124,7 +124,7 @@ async function runWithAnyCommand(args: string[]) {
   return { ...last, command: "" };
 }
 
-const safeText = /^[\p{L}\p{N} .,_-]+$/u;
+const safeText = /^[\p{L}\p{N} .,:_-]+$/u;
 const safePath = (value: string) => value.length > 0 && !/["\r\n`$%^&|<>]/.test(value);
 
 /**

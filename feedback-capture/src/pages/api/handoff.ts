@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro";
 import { bundledSkillPath, ensureSkill, installedSkillPath, isTrustedRequest, launchAgent } from "../../lib/agent.ts";
-import { HistoryError, isBatchId, requestRollback, submitBatch } from "../../lib/history.ts";
+import { HistoryError, inspectBatch, isBatchId, requestRollback, submitBatch } from "../../lib/history.ts";
 import { isNoteFilename } from "../../lib/inbox.ts";
-import { agentPrompt, handoffText } from "../../../extension/handoff.mjs";
+import { agentPrompt, batchTitle, handoffText } from "../../../extension/handoff.mjs";
 
 export const prerender = false;
 const headers = { "Cache-Control": "no-store" };
@@ -25,13 +25,14 @@ export const POST: APIRoute = async ({ request }) => {
   }
   if (!payload || typeof payload !== "object" || !("action" in payload)) return Response.json({ error: "Expected a handoff action." }, { status: 400, headers });
   try {
+    const locale = "locale" in payload && typeof payload.locale === "string" ? payload.locale : undefined;
     let batchId: string, count: number, command: string, prompt: string;
     if (payload.action === "submit") {
       const batch = await submitBatch();
       batchId = batch.id;
       count = batch.fixes.length;
       command = `/TouchUp batch ${batchId}`;
-      prompt = agentPrompt("batch", batchId);
+      prompt = agentPrompt("batch", batchId, undefined, batchTitle(batch.submittedAt, locale));
     } else if (payload.action === "rollback" && "batchId" in payload && isBatchId(payload.batchId)) {
       const name = "name" in payload ? payload.name : undefined;
       if (name !== undefined && (typeof name !== "string" || !isNoteFilename(name))) return Response.json({ error: "Invalid history fix." }, { status: 400, headers });
@@ -39,7 +40,7 @@ export const POST: APIRoute = async ({ request }) => {
       batchId = payload.batchId;
       count = result.count;
       command = result.command;
-      prompt = agentPrompt("rollback", batchId, name);
+      prompt = agentPrompt("rollback", batchId, name, batchTitle((await inspectBatch(batchId)).submittedAt, locale));
     } else {
       return Response.json({ error: "Unknown handoff action." }, { status: 400, headers });
     }

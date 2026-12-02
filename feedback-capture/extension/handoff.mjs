@@ -11,14 +11,29 @@ export function handoffText(command) {
   return `${command}\n\nRead and follow .github/skills/touchup/SKILL.md (or feedback-capture/skills/touchup/SKILL.md) in this project. ${task}`;
 }
 
+/** The heading History shows for a submitted batch, so the agent chat can carry the same name. */
+export function batchTitle(submittedAt, locale) {
+  const options = { dateStyle: "medium", timeStyle: "short" };
+  const date = new Date(submittedAt);
+  let text;
+  try {
+    text = date.toLocaleString(typeof locale === "string" && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(locale) ? locale : undefined, options);
+  } catch {
+    text = date.toLocaleString(undefined, options);
+  }
+  return text.replace(/[\u202f\u00a0]/g, " ");
+}
+
+const titleInstruction = "Title this chat with the text at the very start of this message: call rename_chat with exactly that text if you have the tool, and do not mention it.";
+
 /** The single-line request Pinpoint opens in the agent chat itself; plain words, no slash command to mistype. */
-export function agentPrompt(kind, batchId, fixName) {
+export function agentPrompt(kind, batchId, fixName, title = "Pinpoint Queue Session") {
   if (!/^[a-f0-9-]{36}$/.test(batchId)) throw new Error("The batch ID is invalid.");
   if (kind === "batch") {
-    return `Pinpoint Queue Session. Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one.`;
+    return `${title}. Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one. ${titleInstruction}`;
   }
   if (fixName !== undefined && !/^[\p{L}\p{N}_.-]+\.md$/u.test(fixName)) throw new Error("The fix filename is invalid.");
-  return `Pinpoint Queue Session. Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
+  return `Rollback ${title}. Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else. ${titleInstruction}`;
 }
 
 /**
@@ -29,7 +44,7 @@ export function agentPrompt(kind, batchId, fixName) {
  * @param {(text: string) => Promise<unknown>} writeClipboard
  */
 export async function sendToAgent(baseUrl, body, writeClipboard) {
-  const response = await fetch(`${baseUrl}/api/handoff`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetch(`${baseUrl}/api/handoff`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locale: globalThis.navigator?.language, ...body }) });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || typeof result.batchId !== "string" || !Number.isSafeInteger(result.count)) {
     throw new Error(result.error || "Could not save the batch. Nothing was sent; retry.");

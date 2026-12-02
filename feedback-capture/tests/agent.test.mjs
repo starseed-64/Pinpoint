@@ -19,7 +19,8 @@ process.env.PINPOINT_CODE_DELAY_MS = "0";
 const { ensureSkill, installedSkillPath, isTrustedRequest, launchAgent } = await import("../src/lib/agent.ts");
 const { POST: handoff } = await import("../src/pages/api/handoff.ts");
 const { POST: saveFeedback } = await import("../src/pages/api/feedback.ts");
-const { agentPrompt, sendToAgent } = await import("../extension/handoff.mjs");
+const { agentPrompt, batchTitle, sendToAgent } = await import("../extension/handoff.mjs");
+const { listHistory } = await import("../src/lib/history.ts");
 after(() => rm(root, { recursive: true, force: true }));
 beforeEach(async () => {
   await rm(log, { force: true });
@@ -109,6 +110,8 @@ test("one handoff call saves the batch, installs the skill, and opens the agent;
   assert.equal(result.fallbackText, undefined);
   assert.equal(await readFile(installedSkillPath(), "utf8").then((text) => text.includes("name: touchup")), true);
   assert.equal((await calls()).length, 2);
+  const batch = (await listHistory()).find((entry) => entry.id === result.batchId);
+  assert.ok((await calls()).at(-1).includes(` ${batchTitle(batch.submittedAt)}. Use the attached TouchUp skill`), "the chat is titled like the batch in History");
   assert.equal((await handoff({ request: post({ action: "rollback", batchId: result.batchId }) })).status, 409, "nothing applied means nothing to roll back");
 
   await writeFile(failFlag, "");

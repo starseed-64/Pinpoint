@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pinpoint",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "Pin it. Queue it. Fix it. Visual feedback for your coding agent, stored locally.",
   "permissions": ["activeTab", "scripting", "storage", "clipboardWrite"],
   "icons": {

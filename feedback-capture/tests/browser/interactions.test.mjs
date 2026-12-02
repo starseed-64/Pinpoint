@@ -283,7 +283,7 @@ test("the design studio builds every layout and palette with working actions and
         await page.locator("#send-to-agent").click();
         await page.locator("#message").filter({hasText:"Opened your coding agent in VS Code with 1 fix"}).waitFor();
         assert.equal(await page.evaluate(()=>window.copiedBrief),"","nothing is copied when the agent opens by itself");
-        assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/touchup\/SKILL\.md Pinpoint Queue Session\. Use the attached TouchUp skill to process my saved Pinpoint batch [a-f0-9-]{36}\./);
+        assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/touchup\/SKILL\.md \S.*\d{4}.*\. Use the attached TouchUp skill to process my saved Pinpoint batch [a-f0-9-]{36}\. .*rename_chat/);
       }
     }
   }
