@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { projectDirectory } from "./inbox.ts";
+import { inboxDirectory, projectDirectory } from "./inbox.ts";
 
 const marker = "<!-- Installed and kept up to date by Pinpoint. Edits here are replaced on update; copy this file to a new skill folder to customize it. -->";
 const missing = (error: unknown) => error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -124,6 +124,15 @@ async function runWithAnyCommand(args: string[]) {
   return { ...last, command: "" };
 }
 
+/** Saves the full instructions beside the batch's snapshot, so they can be attached to the chat instead of typed into it. */
+export async function writeRequestFile(batchId: string, request: string) {
+  const folder = resolve(inboxDirectory, ".pinpoint-history", batchId);
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  const path = resolve(folder, "REQUEST.md");
+  await writeFile(path, `# Pinpoint request\n\n${request}\n`, { mode: 0o600 });
+  return path;
+}
+
 const safeText = /^[\p{L}\p{N} .,:_-]+$/u;
 const safePath = (value: string) => value.length > 0 && !/["\r\n`$%^&|<>]/.test(value);
 
@@ -131,15 +140,15 @@ const safePath = (value: string) => value.length > 0 && !/["\r\n`$%^&|<>]/.test(
  * Opens an agent chat with the prompt already filled in and running, in the VS Code window for this project.
  * Resolves with a reason instead of throwing, so callers can offer the clipboard fallback.
  */
-export async function launchAgent(prompt: string, skillFile: string): Promise<{ launched: true } | { launched: false; reason: string }> {
-  if (!safeText.test(prompt) || !safePath(skillFile) || !safePath(projectDirectory)) {
+export async function launchAgent(prompt: string, skillFile: string, requestFile?: string): Promise<{ launched: true } | { launched: false; reason: string }> {
+  if (!safeText.test(prompt) || !safePath(skillFile) || (requestFile !== undefined && !safePath(requestFile)) || !safePath(projectDirectory)) {
     return { launched: false, reason: "The request contains characters Pinpoint will not pass to another program." };
   }
   // Focus (or open) this project's window first, then give VS Code time to finish loading it; a chat opened mid-reload can fail to start.
   const focus = await runWithAnyCommand([projectDirectory]);
   if (!focus.ok) return { launched: false, reason: focus.reason };
   await new Promise((resolveDelay) => setTimeout(resolveDelay, Number(process.env.PINPOINT_CODE_DELAY_MS ?? 3500)));
-  const chat = await runWithAnyCommand(["chat", "--reuse-window", "--mode", "agent", "--add-file", skillFile, prompt]);
+  const chat = await runWithAnyCommand(["chat", "--reuse-window", "--mode", "agent", "--add-file", skillFile, ...(requestFile ? ["--add-file", requestFile] : []), prompt]);
   return chat.ok ? { launched: true } : { launched: false, reason: chat.reason };
 }
 

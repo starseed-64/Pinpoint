@@ -127,7 +127,7 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Three final themes and cohesive Queue (v0.1.21)
+## Three final themes and cohesive Queue (v0.1.22)
 
 **Vector**, **Terminal** (the green, retro-terminal theme, id `relay`) and **Tally** are the
 three themes. All share a 24px rounded shell, a square gear, a large clickable Queue

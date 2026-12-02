@@ -24,18 +24,27 @@ export function batchTitle(submittedAt, locale) {
   return text.replace(/[\u202f\u00a0]/g, " ");
 }
 
-// VS Code titles a new chat from its first message; leading with the name and saying so keeps it from being replaced by a generic summary.
+// VS Code titles a new chat from its first message. Keeping that message to the name plus a pointer, and the real
+// instructions in an attached file, leaves the title generator nothing else to summarize.
 const titleNote = " This chat is named after that date and time.";
 
-/** The single-line request Pinpoint opens in the agent chat itself; plain words, no slash command to mistype. */
-export function agentPrompt(kind, batchId, fixName, title) {
-  const lead = title ? `${title}.${titleNote}` : "Pinpoint Queue Session.";
+const leadLine = (title) => (title ? `${title}.${titleNote}` : "Pinpoint Queue Session.");
+
+/** What the chat says in its first message; the instructions travel in an attached request file unless `inline` is set. */
+export function agentPrompt(kind, batchId, fixName, title, inline = false) {
+  const request = agentRequest(kind, batchId, fixName);
+  const lead = kind === "rollback" && title ? `Rollback ${leadLine(title)}` : leadLine(title);
+  return `${lead} ${inline ? request : "The request is in the attached files."}`;
+}
+
+/** The full instructions for the agent, written to a file that is attached to the chat. */
+export function agentRequest(kind, batchId, fixName) {
   if (!/^[a-f0-9-]{36}$/.test(batchId)) throw new Error("The batch ID is invalid.");
   if (kind === "batch") {
-    return `${lead} Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one.`;
+    return `Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one.`;
   }
   if (fixName !== undefined && !/^[\p{L}\p{N}_.-]+\.md$/u.test(fixName)) throw new Error("The fix filename is invalid.");
-  return `${title ? `Rollback ${lead}` : lead} Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
+  return `Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
 }
 
 /**
