@@ -24,16 +24,18 @@ export function batchTitle(submittedAt, locale) {
   return text.replace(/[\u202f\u00a0]/g, " ");
 }
 
-const titleInstruction = "Title this chat with the text at the very start of this message: call rename_chat with exactly that text if you have the tool, and do not mention it.";
+// VS Code titles a new chat from its first message; leading with the name and saying so keeps it from being replaced by a generic summary.
+const titleNote = " This chat is named after that date and time.";
 
 /** The single-line request Pinpoint opens in the agent chat itself; plain words, no slash command to mistype. */
-export function agentPrompt(kind, batchId, fixName, title = "Pinpoint Queue Session") {
+export function agentPrompt(kind, batchId, fixName, title) {
+  const lead = title ? `${title}.${titleNote}` : "Pinpoint Queue Session.";
   if (!/^[a-f0-9-]{36}$/.test(batchId)) throw new Error("The batch ID is invalid.");
   if (kind === "batch") {
-    return `${title}. Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one. ${titleInstruction}`;
+    return `${lead} Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one.`;
   }
   if (fixName !== undefined && !/^[\p{L}\p{N}_.-]+\.md$/u.test(fixName)) throw new Error("The fix filename is invalid.");
-  return `Rollback ${title}. Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else. ${titleInstruction}`;
+  return `${title ? `Rollback ${lead}` : lead} Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
 }
 
 /**

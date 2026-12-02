@@ -111,7 +111,7 @@ test("one handoff call saves the batch, installs the skill, and opens the agent;
   assert.equal(await readFile(installedSkillPath(), "utf8").then((text) => text.includes("name: touchup")), true);
   assert.equal((await calls()).length, 2);
   const batch = (await listHistory()).find((entry) => entry.id === result.batchId);
-  assert.ok((await calls()).at(-1).includes(` ${batchTitle(batch.submittedAt)}. Use the attached TouchUp skill`), "the chat is titled like the batch in History");
+  assert.ok((await calls()).at(-1).includes(` ${batchTitle(batch.submittedAt)}. This chat is named after that date and time. Use the attached TouchUp skill`), "the chat is titled like the batch in History");
   assert.equal((await handoff({ request: post({ action: "rollback", batchId: result.batchId }) })).status, 409, "nothing applied means nothing to roll back");
 
   await writeFile(failFlag, "");
