@@ -91,7 +91,7 @@ function run(command: string, args: string[]): Promise<RunResult> {
     };
     // Arguments are fixed text, UUIDs, and validated paths; .cmd shims need a shell on Windows only.
     const shell = process.platform === "win32" && /\.cmd$/i.test(command);
-    const child = spawn(shell ? `"${command}"` : command, shell ? args.map((argument) => `"${argument}"`) : args, { stdio: "ignore", windowsHide: true, shell });
+    const child = spawn(shell ? `"${command}"` : command, shell ? args.map((argument) => `"${argument}"`) : args, { stdio: "ignore", windowsHide: true, shell, cwd: projectDirectory });
     const timer = setTimeout(() => {
       child.kill();
       finish({ ok: false, reason: "VS Code did not respond in time." });
@@ -121,10 +121,10 @@ export async function launchAgent(prompt: string, skillFile: string): Promise<{ 
   if (!safeText.test(prompt) || !safePath(skillFile) || !safePath(projectDirectory)) {
     return { launched: false, reason: "The request contains characters Pinpoint will not pass to another program." };
   }
-  // Focus (or open) this project's window first, so the chat starts where the code lives.
+  // Focus (or open) this project's window first, then give VS Code time to finish loading it; a chat opened mid-reload can fail to start.
   const focus = await runWithAnyCommand([projectDirectory]);
   if (!focus.ok) return { launched: false, reason: focus.reason };
-  await new Promise((resolveDelay) => setTimeout(resolveDelay, Number(process.env.PINPOINT_CODE_DELAY_MS ?? 1500)));
+  await new Promise((resolveDelay) => setTimeout(resolveDelay, Number(process.env.PINPOINT_CODE_DELAY_MS ?? 3500)));
   const chat = await runWithAnyCommand(["chat", "--reuse-window", "--mode", "agent", "--add-file", skillFile, prompt]);
   return chat.ok ? { launched: true } : { launched: false, reason: chat.reason };
 }
