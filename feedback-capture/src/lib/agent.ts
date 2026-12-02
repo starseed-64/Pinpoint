@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { projectDirectory } from "./inbox.ts";
@@ -13,10 +13,10 @@ export type SkillStatus = { path: string; status: "installed" | "updated" | "cur
 function bundledSkillCandidates() {
   const here = dirname(fileURLToPath(import.meta.url));
   return [
-    resolve(process.cwd(), "skills/touchup/SKILL.md"),
-    resolve(process.cwd(), "feedback-capture/skills/touchup/SKILL.md"),
-    resolve(here, "../../skills/touchup/SKILL.md"),
-    resolve(here, "../../../skills/touchup/SKILL.md"),
+    resolve(process.cwd(), "skills/pinpoint/SKILL.md"),
+    resolve(process.cwd(), "feedback-capture/skills/pinpoint/SKILL.md"),
+    resolve(here, "../../skills/pinpoint/SKILL.md"),
+    resolve(here, "../../../skills/pinpoint/SKILL.md"),
   ];
 }
 
@@ -32,7 +32,7 @@ export async function bundledSkillPath() {
   throw new Error("The bundled Pinpoint agent skill is missing. Re-download the kit.");
 }
 
-export const installedSkillPath = () => resolve(projectDirectory, ".github/skills/touchup/SKILL.md");
+export const installedSkillPath = () => resolve(projectDirectory, ".github/skills/pinpoint/SKILL.md");
 
 const helperCommand = /node feedback-capture\/scripts\/history\.mjs/g;
 
@@ -53,11 +53,24 @@ function withMarker(skill: string) {
   return `${skill.slice(0, frontmatter[0].length)}${marker}\n${skill.slice(frontmatter[0].length)}`;
 }
 
+/** The skill used to be called touchup. Drop the copy Pinpoint itself installed, so only one skill answers. */
+async function removeLegacySkill() {
+  const legacy = resolve(projectDirectory, ".github/skills/touchup/SKILL.md");
+  try {
+    if (!(await readFile(legacy, "utf8")).includes(marker)) return;
+    await rm(legacy);
+    await rmdir(dirname(legacy));
+  } catch {
+    // Nothing to remove, or the folder holds other files that stay.
+  }
+}
+
 /**
  * Keeps the agent skill installed in the website project, so the user never copies it by hand.
  * A hand-edited or older unmarked copy is kept beside it as SKILL.previous.md before it is replaced.
  */
 export async function ensureSkill(): Promise<SkillStatus> {
+  await removeLegacySkill();
   const bundled = await bundledSkillPath();
   const wanted = withMarker(withHelperPath(await readFile(bundled, "utf8"), resolve(dirname(bundled), "../..")));
   const path = installedSkillPath();

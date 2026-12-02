@@ -32,7 +32,7 @@ export const POST: APIRoute = async ({ request }) => {
       const batch = await submitBatch();
       batchId = batch.id;
       count = batch.fixes.length;
-      command = `/TouchUp batch ${batchId}`;
+      command = `/Pinpoint batch ${batchId}`;
       const title = batchTitle(batch.submittedAt, locale);
       chatName = `Pinpoint: ${title}`;
       prompt = agentPrompt("batch", batchId, undefined, title);

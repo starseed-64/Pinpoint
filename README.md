@@ -29,7 +29,7 @@
 ## Set up in 3 steps (macOS)
 
 1. **Download.** Click **Code → Download ZIP** at the top of this page and unzip it. To edit your own website, follow [Use it on your own project](#use-it-on-your-own-project) first.
-2. **Double-click `TouchUp.command`.** It installs everything it needs and opens Firefox for you. The first run takes a few minutes. If macOS says the file is from an unidentified developer, right-click it, choose **Open**, then **Open** again. Leave the Terminal window open; it is the Queue.
+2. **Double-click `Pinpoint.command`.** It installs everything it needs and opens Firefox for you. The first run takes a few minutes. If macOS says the file is from an unidentified developer, right-click it, choose **Open**, then **Open** again. Leave the Terminal window open; it is the Queue.
 3. **Add the extension to Firefox.** The launcher opens Firefox's add-on page and highlights `manifest.json` in Finder:
    1. Click **Load Temporary Add-on…**
    2. Pick the highlighted `manifest.json`
@@ -37,7 +37,7 @@
 
 That's it. There is **no skill to install** and **no command to type**: Pinpoint sets up its agent instructions in your project by itself.
 
-> **Good to know:** Firefox removes temporary add-ons when it quits. Next time, run `TouchUp.command` again and repeat step 3 (about 10 seconds). For an add-on that stays installed, see [Make it permanent](docs/ADVANCED.md#load-the-firefox-extension-locally).
+> **Good to know:** Firefox removes temporary add-ons when it quits. Next time, run `Pinpoint.command` again and repeat step 3 (about 10 seconds). For an add-on that stays installed, see [Make it permanent](docs/ADVANCED.md#load-the-firefox-extension-locally).
 
 <details>
 <summary><b>Windows or Linux</b></summary>
@@ -62,7 +62,7 @@ Keep that window open, then load `feedback-capture/extension/manifest.json` in F
 4. Press **Send Queue To Agent**. VS Code opens your project and starts an agent chat with your fixes loaded.
 5. The agent walks you through each fix and lets you choose which to apply. When it is done, finished fixes leave the Queue.
 
-The green **Agent is Connected** badge in the popup means the Queue is running. If it says **Agent is Offline**, hover over it for the fix (usually: run `TouchUp.command` again).
+The green **Agent is Connected** badge in the popup means the Queue is running. If it says **Agent is Offline**, hover over it for the fix (usually: run `Pinpoint.command` again).
 
 ### Changed your mind? History has your back
 
@@ -70,11 +70,11 @@ Scroll to **History Fixes** at the bottom of the Queue (or press **History** nex
 
 ## Use it on your own project
 
-Pinpoint saves your notes and screenshots in a `TouchUp/` folder **next to the Pinpoint files**, and the agent edits the project that folder lives in. So:
+Pinpoint saves your notes and screenshots in a `Pinpoint/` folder **next to the Pinpoint files**, and the agent edits the project that folder lives in. So:
 
-1. Copy the `feedback-capture` folder and `TouchUp.command` into the **root of your website project** (skip `node_modules`, `dist` and `.astro` if present).
-2. Double-click `TouchUp.command` there.
-3. Optional: add `/TouchUp/` to that project's `.gitignore` to keep notes out of Git.
+1. Copy the `feedback-capture` folder and `Pinpoint.command` into the **root of your website project** (skip `node_modules`, `dist` and `.astro` if present).
+2. Double-click `Pinpoint.command` there.
+3. Optional: add `/Pinpoint/` to that project's `.gitignore` to keep notes out of Git.
 
 Only one Queue can run at a time (port 4321). If the launcher says the port is busy, close the other Pinpoint Terminal window first.
 
@@ -82,11 +82,11 @@ Only one Queue can run at a time (port 4321). If the launcher says the port is b
 
 | Problem | Fix |
 |---|---|
-| Popup says **Agent is Offline** | Run `TouchUp.command` and keep its Terminal window open. |
+| Popup says **Agent is Offline** | Run `Pinpoint.command` and keep its Terminal window open. |
 | Send opened nothing, but says the request was **copied** | VS Code's `code` command isn't installed. In VS Code open the Command Palette (⌘⇧P) and run **Shell Command: Install 'code' command in PATH**, then try again. Until then, paste into a Copilot chat in Agent mode. |
 | The Copilot chat opened but did not start | Check you are signed in to GitHub Copilot in VS Code, and that Agent mode is available. Then press Send again. |
 | The extension vanished after restarting Firefox | Temporary add-ons are removed on quit. Load `manifest.json` again (step 3). |
-| macOS blocks `TouchUp.command` | Right-click → **Open** → **Open**. |
+| macOS blocks `Pinpoint.command` | Right-click → **Open** → **Open**. |
 | "Port 4321 is responding…" | Another Queue is already running. Close its Terminal window (**Ctrl + C**) and start again. |
 
 ## Privacy
@@ -99,4 +99,4 @@ Everything stays on your computer. The extension talks only to the Queue on `127
 - [Runtime and API notes](feedback-capture/README.md)
 - [Design system](docs/STYLEGUIDE.md)
 
-Pinpoint lives at [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint). Some internal names (`TouchUp.command`, the `TouchUp/` notes folder, the `/TouchUp` skill command and the add-on ID) are kept so existing installs keep working. The name and artwork have not been independently trademark-cleared.
+Pinpoint lives at [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint). The product was called TouchUp in earlier versions. If your project still has a `TouchUp/` folder of fixes, Pinpoint moves it to `Pinpoint/` automatically on the next start, and replaces the old `touchup` agent skill with the `pinpoint` one. The name and artwork have not been independently trademark-cleared.

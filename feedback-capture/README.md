@@ -47,11 +47,11 @@ same request instead.
 `/api/handoff`. The Queue server then:
 
 1. saves the batch (or records the rollback request),
-2. installs or refreshes `.github/skills/touchup/SKILL.md` in the website project
+2. installs or refreshes `.github/skills/pinpoint/SKILL.md` in the website project
    (`src/lib/agent.ts`; a custom copy is saved once as `SKILL.previous.md`),
 3. runs `code <project>` and `code chat --reuse-window --mode agent --add-file <skill> "<request>"`.
 
-If any step cannot run, the UI copies the same request (`/TouchUp batch <id>`
+If any step cannot run, the UI copies the same request (`/Pinpoint batch <id>`
 plus read-and-follow instructions) and says so. Set `PINPOINT_CODE_COMMAND` to
 use a different `code` binary and `PINPOINT_CODE_DELAY_MS` to change the 1500 ms
 wait between opening the folder and starting the chat. Tests always point these at a fake.
@@ -72,11 +72,11 @@ outline. Recapture those to enable adaptive outlines.
 
 **History**, beside the submission button, jumps to **History Fixes** at the
 bottom. Submitted notes, page context, and screenshots survive removal or
-clearing of the live Queue in `TouchUp/.pinpoint-history/`. Repeated submission
+clearing of the live Queue in `Pinpoint/.pinpoint-history/`. Repeated submission
 of an identical current batch reuses its history entry.
 
 Rollback is **agent-assisted**, not an automatic Git reset. Every copied handoff
-points the agent to the included [TouchUp workflow](./skills/touchup/SKILL.md)
+points the agent to the included [Pinpoint workflow](./skills/pinpoint/SKILL.md)
 and states its batch/rollback scope. Install that skill in the target agent as
 well if explicit slash-command registration is required.
 The agent records before/after source snapshots per approved fix with
@@ -88,23 +88,23 @@ It marks the fix rolled back only after verification. Missing receipts or
 overlapping later edits must be explained, never guessed away.
 
 The receipt helper supports existing dirty worktrees and new/deleted source
-files. It refuses secret/environment files, Git internals, `TouchUp/` storage,
+files. It refuses secret/environment files, Git internals, `Pinpoint/` storage,
 symlink traversal, and source files above 4 MB. A filesystem write lock
 serializes the local server and agent helper. A crashed writer leaves a visible
 busy error rather than risking lost history; stop both writers before removing
 the reported `.write-lock`. History is local and is not deleted by Clear Queue.
 
-The standalone kit setup and reuse instructions are in the [project README](../README.md). This folder contains the local Pinpoint application and Firefox extension. The TouchUp launcher filename, feedback directory, agent skill, and add-on ID are intentionally retained for compatibility.
+The standalone kit setup and reuse instructions are in the [project README](../README.md). This folder contains the local Pinpoint application and Firefox extension. Everything carries the Pinpoint name: the `Pinpoint.command` launcher, the `Pinpoint/` feedback folder, the `/Pinpoint` skill command and the add-on ID. A `TouchUp/` folder from an earlier version is moved to `Pinpoint/` automatically the next time the Queue or launcher starts.
 
 ## Double-click Launcher (macOS)
 
-Double-click `../TouchUp.command` from the kit root. It installs locked dependencies if needed, creates or refreshes the Pinpoint Firefox package, builds Pinpoint when sources change, and starts its production server in Firefox. Node.js 22.23.4 or newer and npm 9.6.5 or newer are required. Keep the Terminal window it opens running while you use Pinpoint; press **Ctrl+C** there to stop the server.
+Double-click `../Pinpoint.command` from the kit root. It installs locked dependencies if needed, creates or refreshes the Pinpoint Firefox package, builds Pinpoint when sources change, and starts its production server in Firefox. Node.js 22.23.4 or newer and npm 9.6.5 or newer are required. Keep the Terminal window it opens running while you use Pinpoint; press **Ctrl+C** there to stop the server.
 
-The launcher checks `/api/feedback?health=1` before reusing a Queue and before opening a newly started one. The response identifies `app: "Pinpoint"`, `extensionId: "touchup-ui-feedback@local"`, its manifest version, and a SHA-256 identifier of the resolved feedback folder, not its raw path. This is a project/version-matching check, not authentication. `FEEDBACK_PROJECT_ROOT` is included in that identity; relative values resolve from `feedback-capture/`. A different add-on, project, service, or outdated build on port 4321 causes the launcher to stop with instructions rather than open the wrong Queue. The launcher always starts on port 4321 to match the extension, even if `PORT` is set in its environment.
+The launcher checks `/api/feedback?health=1` before reusing a Queue and before opening a newly started one. The response identifies `app: "Pinpoint"`, `extensionId: "pinpoint-ui-feedback@local"`, its manifest version, and a SHA-256 identifier of the resolved feedback folder, not its raw path. This is a project/version-matching check, not authentication. `FEEDBACK_PROJECT_ROOT` is included in that identity; relative values resolve from `feedback-capture/`. A different add-on, project, service, or outdated build on port 4321 causes the launcher to stop with instructions rather than open the wrong Queue. The launcher always starts on port 4321 to match the extension, even if `PORT` is set in its environment.
 
-The current package is `artifacts/Pinpoint_v0.1.24.zip`. It retires Vector (Tally is now Minimal), shows the shortcut as plain text, adds a borderless frosted Glass frame, snappier micro-animations, and a double-confirmed Clear History; and (0.1.23) keeps each agent chat named like its History entry by renaming it through the local agent host, and (0.1.21) worded the chat request so VS Code keeps the History name as its title, and (0.1.20) names each agent chat like its History entry, and (0.1.19) clears the "Opened your coding agent" confirmation after 3 seconds, and earlier (0.1.18) fine-tuned the Vector, Terminal and Tally spacing: the count is sized to the text beside it, the label and shortcut spacing, Tally's hover area, "in Queue", shortcut tone and button height. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit this version through the existing TouchUp Mozilla entry for persistent installation. The retained add-on ID is `touchup-ui-feedback@local`, not the original Pinpoint/PointFix ID.
+The current package is `artifacts/Pinpoint_v0.1.25.zip`. It finishes the rename from TouchUp: the launcher, notes folder, agent skill and command, and add-on ID are all Pinpoint now, with an automatic move of an old `TouchUp/` folder. (0.1.24) retires Vector (Tally is now Minimal), shows the shortcut as plain text, adds a borderless frosted Glass frame, snappier micro-animations, and a double-confirmed Clear History; and (0.1.23) keeps each agent chat named like its History entry by renaming it through the local agent host, and (0.1.21) worded the chat request so VS Code keeps the History name as its title, and (0.1.20) names each agent chat like its History entry, and (0.1.19) clears the "Opened your coding agent" confirmation after 3 seconds, and earlier (0.1.18) fine-tuned the Vector, Terminal and Tally spacing: the count is sized to the text beside it, the label and shortcut spacing, Tally's hover area, "in Queue", shortcut tone and button height. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit this version through the existing Pinpoint Mozilla entry for persistent installation. The retained add-on ID is `pinpoint-ui-feedback@local`, not the original Pinpoint/PointFix ID.
 
-When the signed XPI is missing or outdated, the launcher opens the Mozilla Add-ons developer page and reveals the current ZIP. Submit it as an unlisted update, download the signed XPI into `feedback-capture/artifacts/`, then run `TouchUp.command` again. The launcher names new packages `Pinpoint_v<version>.xpi` without changing their bytes or signatures; historical TouchUp manifests keep their old prefix. It reveals the current XPI for installation through Firefox's Add-ons Manager. Each changed extension release needs an increasing manifest version, new signing, and installation; this does not require Mac admin rights.
+When the signed XPI is missing or outdated, the launcher opens the Mozilla Add-ons developer page and reveals the current ZIP. Submit it as an unlisted update, download the signed XPI into `feedback-capture/artifacts/`, then run `Pinpoint.command` again. The launcher names new packages `Pinpoint_v<version>.xpi` without changing their bytes or signatures; historical Pinpoint manifests keep their old prefix. It reveals the current XPI for installation through Firefox's Add-ons Manager. Each changed extension release needs an increasing manifest version, new signing, and installation; this does not require Mac admin rights.
 
 ## Use Pinpoint
 
@@ -134,11 +134,11 @@ Returned signed packages use `Pinpoint_v<version>.xpi`, with the version read fr
 
 6. Click the target element without activating it. The capture form opens beside it, with a non-interactive 25%-opacity pink rectangle highlighting the active target. It follows page/nested scrolling and resizing, avoids covering the target when space allows, and stays within small viewports with internal scrolling. Describe the desired change and choose **Save to Queue**. Repeat for each report. Press Escape to cancel. **Queue (N Fixes)** below **Select Element** opens the full Queue; recent-fix previews and View all are removed.
 
-7. Review saved fixes in the Queue at <http://127.0.0.1:4321/>. Returning focus refreshes the list and theme. Markdown files remain in `TouchUp/` at the project root; multiline descriptions and blank lines are retained.
+7. Review saved fixes in the Queue at <http://127.0.0.1:4321/>. Returning focus refreshes the list and theme. Markdown files remain in `Pinpoint/` at the project root; multiline descriptions and blank lines are retained.
 
    The optional category dropdown adds a **Type** line (`Layout`, `Text`, `Media`, `Interaction` or `Performance`). The Queue retains this dropdown when editing. **More settings…** controls screenshots, opening the Queue after saving, and tooltip delay. Screenshots are on by default and share the note's full stem with a `.png` extension (PNG only, up to 4 MB), at a fixed scale with a pink outline. The Queue displays them at half their pixel size. Removing or clearing fixes deletes their screenshots too.
 
-8. Choose **Send Queue To Agent** in either UI. Pinpoint opens your project in VS Code and starts an agent chat with the request and skill attached, so there is nothing to paste. If VS Code or its `code` command is missing, the same request is copied for pasting. The compatible `touchup` skill applies every clear fix without asking (it asks only when a fix is truly unclear), runs focused checks, and deletes only completed notes. The handoff always starts a new chat; it cannot continue an existing conversation. The new chat is named after the batch in History (for example "Pinpoint: Dec 2, 2026, 11:25 AM"): the request starts with that name, and for about 45 seconds after sending, the Queue asks VS Code's local agent host (`code agent endpoints`, over its authenticated local socket) to apply the name ("Pinpoint: " plus the History heading, e.g. "Pinpoint: Dec 2, 2026, 2:48 PM") like a manual rename, so VS Code's generated title cannot replace it. If the host is not reachable, VS Code keeps its own title.
+8. Choose **Send Queue To Agent** in either UI. Pinpoint opens your project in VS Code and starts an agent chat with the request and skill attached, so there is nothing to paste. If VS Code or its `code` command is missing, the same request is copied for pasting. The compatible `pinpoint` skill applies every clear fix without asking (it asks only when a fix is truly unclear), runs focused checks, and deletes only completed notes. The handoff always starts a new chat; it cannot continue an existing conversation. The new chat is named after the batch in History (for example "Pinpoint: Dec 2, 2026, 11:25 AM"): the request starts with that name, and for about 45 seconds after sending, the Queue asks VS Code's local agent host (`code agent endpoints`, over its authenticated local socket) to apply the name ("Pinpoint: " plus the History heading, e.g. "Pinpoint: Dec 2, 2026, 2:48 PM") like a manual rename, so VS Code's generated title cannot replace it. If the host is not reachable, VS Code keeps its own title.
 
    **Skip the permission prompts (one-time setup).** VS Code asks before running each terminal command, and Pinpoint cannot change that for a chat it opens. Add this rule once under `chat.tools.terminal.autoApprove` in your VS Code *user* settings, which approves only Pinpoint's receipt helper (whether the kit sits in your project or runs from its own folder) and nothing chained after it:
 
@@ -157,15 +157,15 @@ reads the shared saved theme instead of overwriting it with a stale browser
 preference. Offline or mismatched services produce visible synchronization errors.
 
 An extension ZIP updates only the extension. If the Queue still shows old
-branding, stop the old server and start `TouchUp.command` from this kit. Verify
+branding, stop the old server and start `Pinpoint.command` from this kit. Verify
 both `app` and `extensionId` in health: the original project may also be named
-Pinpoint. Existing TouchUp notes stay in place; the original project's feedback
+Pinpoint. Existing Pinpoint notes stay in place; the original project's feedback
 is not automatically imported.
 
 ## Fix filenames
 
 New notes use `Fix-<project>-<DD-MM-YYYY>-<NNN>.md`, for example
-`Fix-TouchUp-24-11-2026-001.md`. The project is the basename of the resolved
+`Fix-Pinpoint-24-11-2026-001.md`. The project is the basename of the resolved
 `FEEDBACK_PROJECT_ROOT` (the host project root by default). Its filename-safe
 slug retains case and Unicode letters/numbers, replaces spaces and unsafe
 characters with hyphens, and is limited to 40 code points for portable paths.
@@ -202,11 +202,11 @@ The tests load the actual capture/background scripts with mocked WebExtension AP
 
 ## Reuse In Another Project
 
-Copy the `feedback-capture/` folder and `TouchUp.command` into the target project's root. The skill installs itself into `.github/skills/touchup/SKILL.md` whenever the Queue starts or a batch is sent (an existing custom copy is kept as `SKILL.previous.md`). Run the launcher there to install dependencies and start the inbox. Reports are written to `TouchUp/` next to the launcher. Add `/TouchUp/` to the target project's `.gitignore` if notes should stay local. To save notes somewhere else, set `FEEDBACK_PROJECT_ROOT` to the target project directory before starting the server.
+Copy the `feedback-capture/` folder and `Pinpoint.command` into the target project's root. The skill installs itself into `.github/skills/pinpoint/SKILL.md` whenever the Queue starts or a batch is sent (an existing custom copy is kept as `SKILL.previous.md`). Run the launcher there to install dependencies and start the inbox. Reports are written to `Pinpoint/` next to the launcher. Add `/Pinpoint/` to the target project's `.gitignore` if notes should stay local. To save notes somewhere else, set `FEEDBACK_PROJECT_ROOT` to the target project directory before starting the server.
 
-The `/touchup` Copilot skill can be installed in the user profile to work across projects. It processes notes as a batch, asks about ambiguous items before editing, and follows the current project's conventions.
+The `/pinpoint` Copilot skill can be installed in the user profile to work across projects. It processes notes as a batch, asks about ambiguous items before editing, and follows the current project's conventions.
 
-The portable skill is bundled at `feedback-capture/skills/touchup/SKILL.md` and installs to `.github/skills/touchup/SKILL.md`. It documents the compact note schema, conditional page context, ambiguity handling, and privacy boundaries.
+The portable skill is bundled at `feedback-capture/skills/pinpoint/SKILL.md` and installs to `.github/skills/pinpoint/SKILL.md`. It documents the compact note schema, conditional page context, ambiguity handling, and privacy boundaries.
 
 The collector binds only to `127.0.0.1:4321`; the extension posts feedback only to that local address.
 

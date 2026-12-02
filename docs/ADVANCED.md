@@ -2,9 +2,10 @@
 
 New here? Start with the [README](../README.md). This page keeps the manual steps, the design-system summary and the developer commands.
 
-Pinpoint lives in [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint). The project folder,
-`TouchUp.command`, `TouchUp/` feedback storage, `/TouchUp` command, and the
-Firefox add-on ID stay compatible with older installations.
+Pinpoint lives in [starseed-64/Pinpoint](https://github.com/starseed-64/Pinpoint). The launcher is
+`Pinpoint.command`, fixes are stored in `Pinpoint/`, the agent command is `/Pinpoint`, and the
+Firefox add-on ID is `pinpoint-ui-feedback@local`. The product used to be called TouchUp; a `TouchUp/`
+folder from an older version is moved to `Pinpoint/` automatically.
 
 ## Get started
 
@@ -17,7 +18,7 @@ npm --prefix feedback-capture start
 ```
 
 Open <http://127.0.0.1:4321/> for your Queue. Keep the server running.
-On macOS, `TouchUp.command` also installs dependencies, packages the extension,
+On macOS, `Pinpoint.command` also installs dependencies, packages the extension,
 builds the Queue, and guides you through persistent installation.
 
 ### Load the Firefox extension locally
@@ -33,20 +34,20 @@ builds the Queue, and guides you through persistent installation.
    The compact popup has no recent-fix preview or View all link.
 
 The default selection shortcut is **Option + Shift + P** on macOS and
-**Alt + Shift + P** on Windows/Linux. Upgrading an earlier TouchUp release moves
+**Alt + Shift + P** on Windows/Linux. Upgrading an earlier Pinpoint release moves
 its former default shortcut to P; other custom shortcuts are preserved.
 
 A temporary add-on disappears when Firefox restarts. For persistent installation,
 build `Pinpoint_v<version>.zip` with `npm --prefix feedback-capture run package:firefox`,
-submit it through the existing TouchUp entry in [Mozilla Add-ons](https://addons.mozilla.org/developers/),
+submit it through the existing Pinpoint entry in [Mozilla Add-ons](https://addons.mozilla.org/developers/),
 and install the returned signed XPI. The retained ID is
-`touchup-ui-feedback@local`; do not submit this update to the original
+`pinpoint-ui-feedback@local`; do not submit this update to the original
 Pinpoint/PointFix add-on entry or rename another product's signed package.
 
 ### Connect your coding agent
 
 Nothing to install by hand. When the Queue starts, and again each time you send a batch, Pinpoint
-copies its skill to `.github/skills/touchup/SKILL.md` in the **website project**
+copies its skill to `.github/skills/pinpoint/SKILL.md` in the **website project**
 (an existing custom copy is saved once as `SKILL.previous.md`).
 
 **Send Queue To Agent** in the popup or Queue saves the batch, then opens VS Code's agent chat
@@ -63,16 +64,16 @@ It never reads your clipboard. Technical details: [runtime documentation](../fee
 
 ## Use Pinpoint with another website project
 
-Copy `feedback-capture/` and `TouchUp.command` into that project's root, excluding
+Copy `feedback-capture/` and `Pinpoint.command` into that project's root, excluding
 `node_modules/`, `dist/`, `.astro/`, and `artifacts/`. Install the skill as above.
-Launch `TouchUp.command` there, or use the three npm commands from that root.
+Launch `Pinpoint.command` there, or use the three npm commands from that root.
 
-Notes and optional screenshots are stored in `TouchUp/` **inside the website
-project**. Add `/TouchUp/` to that project's `.gitignore` if feedback should remain local.
+Notes and optional screenshots are stored in `Pinpoint/` **inside the website
+project**. Add `/Pinpoint/` to that project's `.gitignore` if feedback should remain local.
 `FEEDBACK_PROJECT_ROOT` can point the server at a different website project.
 
 New notes use `Fix-<project>-<DD-MM-YYYY>-<NNN>.md`, for example
-`Fix-TouchUp-24-11-2026-001.md`. The project name comes from the website project
+`Fix-Pinpoint-24-11-2026-001.md`. The project name comes from the website project
 folder, not the product name. Spaces become hyphens; Unicode letters and case
 are preserved. Numbers start at 001 for each project/local-calendar day and grow
 past 999. Removing or clearing fixes never reuses a reserved number. Existing
@@ -85,9 +86,9 @@ opening, saving, or synchronizing themes, including when another service is
 also named Pinpoint.
 
 If you still see the old name or colors, stop the old Queue in its Terminal
-window with **Ctrl+C**, then run this project's `TouchUp.command` and refresh
+window with **Ctrl+C**, then run this project's `Pinpoint.command` and refresh
 <http://127.0.0.1:4321/>. Installing the extension ZIP does **not** replace the
-separately running Queue server. This kit keeps its existing `TouchUp/` notes;
+separately running Queue server. This kit keeps its existing `Pinpoint/` notes;
 feedback belonging to the original Pinpoint project remains untouched.
 
 ## The Pinpoint design system
@@ -162,7 +163,7 @@ It does not send website content to a remote service. **Send Queue To Agent** on
 VS Code with a short request; your coding agent reads the local notes under its own permissions.
 
 This repository continues the earlier Pinpoint releases (v1.1.x, kept in the Git history)
-and was developed as TouchUp before taking the Pinpoint name. It retains the TouchUp add-on
-ID `touchup-ui-feedback@local`, so a signed build must be submitted to that Mozilla entry, not
+and was developed as Pinpoint before taking the Pinpoint name. It retains the Pinpoint add-on
+ID `pinpoint-ui-feedback@local`, so a signed build must be submitted to that Mozilla entry, not
 the older Pinpoint/PointFix one. The brand name and supplied artwork have not been
 independently trademark-cleared.

@@ -1,9 +1,9 @@
 (() => {
-  if (window.__touchupCapture) return;
-  window.__touchupCapture = true;
+  if (window.__pinpointCapture) return;
+  window.__pinpointCapture = true;
 
   const host = document.createElement("div");
-  host.id = "__touchup-capture-host";
+  host.id = "__pinpoint-capture-host";
   host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
   const shadow = host.attachShadow({ mode: "closed" });
   shadow.innerHTML = `
@@ -282,7 +282,7 @@
     browser.runtime.onMessage.removeListener(onMessage);
     browser.storage?.onChanged?.removeListener(updateTheme);
     host.remove();
-    window.__touchupCapture = false;
+    window.__pinpointCapture = false;
   }
 
   function stopSelectionGuard() {

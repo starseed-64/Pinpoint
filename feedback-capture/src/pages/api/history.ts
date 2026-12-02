@@ -31,7 +31,7 @@ export const POST:APIRoute=async({request})=>{
   try {
     if(payload.action==="submit") {
       const batch=await submitBatch();
-      return Response.json({batchId:batch.id,count:batch.fixes.length,command:`/TouchUp batch ${batch.id}`},{headers});
+      return Response.json({batchId:batch.id,count:batch.fixes.length,command:`/Pinpoint batch ${batch.id}`},{headers});
     }
     if(payload.action==="rollback"&&"batchId" in payload&&isBatchId(payload.batchId)) {
       const name="name" in payload?payload.name:undefined;

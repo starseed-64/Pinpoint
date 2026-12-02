@@ -28,7 +28,7 @@ const paletteCount = mainWorlds.reduce((total, world) => total + activePalettes(
             <p class="selection-instruction" hidden>Pick any element on this page. Escape cancels.</p>
           </div>
         </div>
-        <p id="playground-status" role="status" aria-live="polite">Fixes save to <code>{projectName}/TouchUp</code>. Nothing is sent to an agent automatically.</p>
+        <p id="playground-status" role="status" aria-live="polite">Fixes save to <code>{projectName}/Pinpoint</code>. Nothing is sent to an agent automatically.</p>
         <div class="world-rationale"><p class="eyebrow">THE POINT OF VIEW</p><h3 id="world-position"></h3><p id="world-intro"></p><div class="rationale-grid"><div><h4>TYPE & MATERIAL</h4><p id="world-material"></p></div><div><h4>WHY IT COULD WIN</h4><p id="world-strength"></p></div><div><h4>THIS LAYOUT</h4><p id="world-layout"></p></div><div><h4>THE HONEST TRADE-OFF</h4><p id="world-risk"></p></div></div></div>
       </section>
       <aside class="settings-dock"><div class="dock-heading"><p class="eyebrow">MAKE IT YOURS</p><h2>Settings, for real.</h2><p>Switch direction, layout, and palette. The live popup updates immediately.</p></div><iframe id="settings" title="Pinpoint design and color settings" src="/design-assets/options.html"></iframe><p class="preview-boundary">This browser preview can pick elements on the test page and save real fixes. Browser-wide selection, tab screenshots, and global shortcuts require the Firefox add-on.</p></aside>
@@ -90,7 +90,7 @@ const paletteCount = mainWorlds.reduce((total, world) => total + activePalettes(
       const root=canvas.contentDocument?.documentElement;
       if (root) {
         observing?.disconnect();
-        observing=new MutationObserver(()=>{if(!root.querySelector("#__touchup-capture-host"))restorePopup();});
+        observing=new MutationObserver(()=>{if(!root.querySelector("#__pinpoint-capture-host"))restorePopup();});
         observing.observe(root,{childList:true});
       }
       status.textContent="The real picker is active. Select an element, describe a change, and save it to the Queue served by this address.";
@@ -100,7 +100,7 @@ const paletteCount = mainWorlds.reduce((total, world) => total + activePalettes(
     if (data?.type === "pinpoint-settings") settings.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",block:"center"});
   });
   document.getElementById("reopen-popup")!.addEventListener("click",()=>{
-    if (canvas.contentDocument?.getElementById("__touchup-capture-host")) {
+    if (canvas.contentDocument?.getElementById("__pinpoint-capture-host")) {
       status.textContent="Finish your fix or press Escape in the test page before reopening Pinpoint.";
       canvas.focus();
       return;

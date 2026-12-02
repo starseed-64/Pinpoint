@@ -1,14 +1,14 @@
-const commandPattern = /^\/TouchUp (?:batch [a-f0-9-]{36}|rollback [a-f0-9-]{36}(?: [\p{L}\p{N}_.-]+\.md)?)$/u;
+const commandPattern = /^\/Pinpoint (?:batch [a-f0-9-]{36}|rollback [a-f0-9-]{36}(?: [\p{L}\p{N}_.-]+\.md)?)$/u;
 
 /** The text a person can paste into any agent chat if Pinpoint cannot open one automatically. */
 export function handoffText(command) {
   if (typeof command !== "string" || !commandPattern.test(command)) {
     throw new Error("The agent handoff command is invalid. Reload Queue and retry.");
   }
-  const task = command.startsWith("/TouchUp rollback ")
+  const task = command.startsWith("/Pinpoint rollback ")
     ? "Undo only the requested recorded differences. Preserve other fixes and later edits; mark each fix rolled back only after verification."
     : "Process only this saved batch. Record each approved fix's source files before editing, complete its before/after receipt after checks, and preserve unrelated work.";
-  return `${command}\n\nRead and follow .github/skills/touchup/SKILL.md (or feedback-capture/skills/touchup/SKILL.md) in this project. ${task}`;
+  return `${command}\n\nRead and follow .github/skills/pinpoint/SKILL.md (or feedback-capture/skills/pinpoint/SKILL.md) in this project. ${task}`;
 }
 
 /** The heading History shows for a submitted batch, so the agent chat can carry the same name. */
@@ -32,10 +32,10 @@ export function agentPrompt(kind, batchId, fixName, title) {
   const lead = title ? `${title}.${titleNote}` : "Pinpoint Queue Session.";
   if (!/^[a-f0-9-]{36}$/.test(batchId)) throw new Error("The batch ID is invalid.");
   if (kind === "batch") {
-    return `${lead} Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one.`;
+    return `${lead} Use the attached Pinpoint skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one.`;
   }
   if (fixName !== undefined && !/^[\p{L}\p{N}_.-]+\.md$/u.test(fixName)) throw new Error("The fix filename is invalid.");
-  return `${title ? `Rollback ${lead}` : lead} Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
+  return `${title ? `Rollback ${lead}` : lead} Use the attached Pinpoint skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
 }
 
 /**

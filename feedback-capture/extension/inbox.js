@@ -22,8 +22,8 @@ async function verifyInbox() {
     });
   } catch {
     throw new InboxConnectionError(
-      "Queue is offline. Open TouchUp.command to start it.",
-      "Open TouchUp.command in your project and keep its Terminal window open. Click this status to retry.",
+      "Queue is offline. Open Pinpoint.command to start it.",
+      "Open Pinpoint.command in your project and keep its Terminal window open. Click this status to retry.",
     );
   }
   const health = response.ok ? await response.json().catch(() => undefined) : undefined;
@@ -31,8 +31,8 @@ async function verifyInbox() {
   if (health?.app !== manifest.name || health?.extensionId !== manifest.browser_specific_settings.gecko.id
     || typeof health.projectId !== "string" || !health.projectId) {
     throw new InboxConnectionError(
-      "Another service is using the Queue address. Stop the old Queue and start TouchUp.command. No fixes were sent.",
-      "Another service is using the Queue address. Stop it, then open this project's TouchUp.command. Click this status to retry.",
+      "Another service is using the Queue address. Stop the old Queue and start Pinpoint.command. No fixes were sent.",
+      "Another service is using the Queue address. Stop it, then open this project's Pinpoint.command. Click this status to retry.",
     );
   }
   return health;

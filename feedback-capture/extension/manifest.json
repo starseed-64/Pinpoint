@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pinpoint",
-  "version": "0.1.24",
+  "version": "0.1.25",
   "description": "Pin it. Queue it. Fix it. Visual feedback for your coding agent, stored locally.",
   "permissions": ["activeTab", "scripting", "storage", "clipboardWrite"],
   "icons": {
@@ -43,7 +43,7 @@
   }],
   "browser_specific_settings": {
     "gecko": {
-      "id": "touchup-ui-feedback@local",
+      "id": "pinpoint-ui-feedback@local",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": ["none"]

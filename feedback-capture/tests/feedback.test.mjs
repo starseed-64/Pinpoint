@@ -7,7 +7,7 @@ import { chmod, mkdtemp, open, readFile, readdir, rm, stat, unlink, writeFile } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const fixtureDirectory = await mkdtemp(join(tmpdir(), "touchup-api-test-"));
+const fixtureDirectory = await mkdtemp(join(tmpdir(), "pinpoint-api-test-"));
 const projectRoot = join(fixtureDirectory, "My Project-Caf\u00e9");
 await fs.mkdir(projectRoot);
 process.env.FEEDBACK_PROJECT_ROOT = projectRoot;
@@ -15,8 +15,8 @@ const { GET, POST, PUT, DELETE } = await import("../src/pages/api/feedback.ts");
 const { POST: openFolder } = await import("../src/pages/api/open-folder.ts");
 const { GET: getTheme, PUT: putTheme } = await import("../src/pages/api/theme.ts");
 const { GET: getScreenshot, PUT: putScreenshot } = await import("../src/pages/api/screenshot.ts");
-const inbox = join(projectRoot, "TouchUp");
-const indexPath = join(inbox, ".touchup-pages.json");
+const inbox = join(projectRoot, "Pinpoint");
+const indexPath = join(inbox, ".pinpoint-pages.json");
 const sequencePath = join(inbox, ".pinpoint-sequences.json");
 after(() => rm(fixtureDirectory, { recursive: true, force: true }));
 beforeEach(async () => {
@@ -396,7 +396,7 @@ test("the chosen theme is stored for the Inbox page and unknown themes are rejec
   assert.deepEqual(await (await getTheme({})).json(), { theme: "vice" });
   assert.equal((await put(JSON.stringify({ theme: "glass" }))).status, 200);
   assert.deepEqual(await (await getTheme({})).json(), { theme: "dark" }, "legacy Cyberpunk requests migrate to Pinpoint Dark");
-  await writeFile(join(inbox, ".touchup-theme.json"), JSON.stringify({ theme: "glass" }));
+  await writeFile(join(inbox, ".pinpoint-theme.json"), JSON.stringify({ theme: "glass" }));
   assert.deepEqual(await (await getTheme({})).json(), { theme: "dark" }, "saved Cyberpunk preferences remain readable");
 });
 

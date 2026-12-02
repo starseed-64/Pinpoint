@@ -37,7 +37,7 @@ let browser;
 let baseUrl;
 
 before(async () => {
-  projectRoot = await mkdtemp(join(tmpdir(), "touchup-browser-test-"));
+  projectRoot = await mkdtemp(join(tmpdir(), "pinpoint-browser-test-"));
   process.env.FEEDBACK_PROJECT_ROOT = projectRoot;
   process.env.ASTRO_NODE_AUTOSTART = "disabled";
   // A stand-in for VS Code's `code` command: records what Pinpoint would launch and never opens a real editor.
@@ -89,7 +89,7 @@ beforeEach(async () => {
   await rm(codeFail, { force: true });
   const response = await fetch(`${baseUrl}/api/feedback?all=1`, { method: "DELETE" });
   assert.equal(response.status, 200);
-  await rm(join(projectRoot,"TouchUp",".pinpoint-history"),{recursive:true,force:true});
+  await rm(join(projectRoot,"Pinpoint",".pinpoint-history"),{recursive:true,force:true});
   const theme = await fetch(`${baseUrl}/api/theme`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: "dark" }) });
   assert.equal(theme.status, 200);
   const appearance = await fetch(`${baseUrl}/api/appearance`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ design:"classic",layout:0,palette:0 }) });
@@ -174,7 +174,7 @@ async function capturePage(t, settings = {}) {
     Element.prototype.attachShadow = function (init) {
       const root = attachShadow.call(this, init);
       // Retain the closed root for interaction without changing its mode.
-      if (this.id === "__touchup-capture-host") window.captureShadow = root;
+      if (this.id === "__pinpoint-capture-host") window.captureShadow = root;
       return root;
     };
   }, [baseUrl, settings, manifest]);
@@ -283,7 +283,7 @@ test("the design studio builds every layout and palette with working actions and
         await page.locator("#send-to-agent").click();
         await page.locator("#message").filter({hasText:"Opened your coding agent in VS Code with 1 fix"}).waitFor();
         assert.equal(await page.evaluate(()=>window.copiedBrief),"","nothing is copied when the agent opens by itself");
-        assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/touchup\/SKILL\.md \S.*\d{4}.*\. Use the attached TouchUp skill to process my saved Pinpoint batch [a-f0-9-]{36}\. /);
+        assert.match((await chatCalls()).at(-1),/^chat --reuse-window --mode agent --add-file .*\.github\/skills\/pinpoint\/SKILL\.md \S.*\d{4}.*\. Use the attached Pinpoint skill to process my saved Pinpoint batch [a-f0-9-]{36}\. /);
       }
     }
   }
@@ -468,7 +468,7 @@ test("the live design playground picks real elements and saves separate fixes in
     const attach=Element.prototype.attachShadow;
     Element.prototype.attachShadow=function(options){
       const root=attach.call(this,options);
-      if(this.id==="__touchup-capture-host")window.captureShadow=root;
+      if(this.id==="__pinpoint-capture-host")window.captureShadow=root;
       return root;
     };
   });
@@ -492,7 +492,7 @@ test("the live design playground picks real elements and saves separate fixes in
     await textarea.fill(`${world.name}: Give this real element more breathing room.`);
     const save=(await canvas.evaluateHandle(()=>window.captureShadow.querySelector(".save"))).asElement();
     await save.click();
-    await canvas.locator("#__touchup-capture-host").waitFor({state:"detached"});
+    await canvas.locator("#__pinpoint-capture-host").waitFor({state:"detached"});
     await popup.locator("#queue-label").filter({hasText:`${index+1} ${index?"Fixes":"Fix"}`}).waitFor({state:"attached"});
     const result=await(await fetch(`${baseUrl}/api/feedback`)).json();
     assert.equal(result.items.length,index+1);
@@ -512,11 +512,11 @@ test("only the two final themes remain; retired choices migrate persistently and
   await page.locator("[data-appearance-status]").filter({hasText:"previous design was retired"}).waitFor({state:"attached"});
   const fresh = await popupPage(t,true,"popup.html",{});
   await fresh.locator('.p[data-world="tally"]').waitFor();
-  await writeFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),JSON.stringify({design:"pebble",layout:2,palette:3}));
+  await writeFile(join(projectRoot,"Pinpoint",".pinpoint-appearance.json"),JSON.stringify({design:"pebble",layout:2,palette:3}));
   const response = await fetch(`${baseUrl}/api/appearance`);
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(),curatedDefault);
-  assert.deepEqual(JSON.parse(await readFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),"utf8")),curatedDefault);
+  assert.deepEqual(JSON.parse(await readFile(join(projectRoot,"Pinpoint",".pinpoint-appearance.json"),"utf8")),curatedDefault);
   const removed = await fetch(`${baseUrl}/api/appearance`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({design:"tack",layout:0,palette:0})});
   assert.equal(removed.status,400);
   const capture = await capturePage(t,{screenshot:false,appearance:{design:"pebble",layout:2,palette:3}});
@@ -526,7 +526,7 @@ test("only the two final themes remain; retired choices migrate persistently and
   const previous = await popupPage(t,true,"popup.html",{appearance:{design:"relay",layout:2,palette:2}});
   await previous.locator(".reference-popup").waitFor();
   assert.deepEqual(await previous.evaluate(()=>window.stored.appearance),{design:"relay",layout:0,palette:0});
-  await writeFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),JSON.stringify({design:"vector",layout:1,palette:2}));
+  await writeFile(join(projectRoot,"Pinpoint",".pinpoint-appearance.json"),JSON.stringify({design:"vector",layout:1,palette:2}));
   assert.deepEqual(await (await fetch(`${baseUrl}/api/appearance`)).json(),curatedDefault,"a saved Vector selection moves to Minimal");
 });
 
@@ -578,7 +578,7 @@ test("selection suppresses page gestures and native navigation; cancelling resto
     assert.deepEqual(await page.evaluate(() => Reflect.get(window, "activationEvents")), []);
     const cancel = await captureControl(page, ".cancel");
     await cancel.click();
-    await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+    await page.locator("#__pinpoint-capture-host").waitFor({ state: "detached" });
     await Promise.all([
       page.waitForURL(/\/activated(?:\?|$)/),
       page.locator(selector).click(),
@@ -631,7 +631,7 @@ test("the capture form sits beside the selection, stays on screen, and keeps a n
       assert.equal(await save.isVisible(), true, "short viewports scroll within the form to reach its actions");
     }
     await page.keyboard.press("Escape");
-    await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+    await page.locator("#__pinpoint-capture-host").waitFor({ state: "detached" });
   }
 });
 
@@ -668,7 +668,7 @@ test("the selected highlight and form follow nested scrolling, page scrolling, r
   await page.mouse.move(580, 10);
   assert.equal(await page.evaluate(() => window.captureShadow.querySelector(".outline").getBoundingClientRect().x), await page.locator("#submit").evaluate((button) => button.getBoundingClientRect().x), "hovering elsewhere cannot change the active highlight");
   await page.keyboard.press("Escape");
-  await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+  await page.locator("#__pinpoint-capture-host").waitFor({ state: "detached" });
   await page.evaluate(() => window.scrollTo(0, 0));
 });
 
@@ -688,9 +688,9 @@ test("a fix can carry a type and an element screenshot, and the Queue shows both
   assert.equal(await select.inputValue(), "layout");
   await note.fill("Make it round");
   await (await captureControl(page, ".save")).click();
-  await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+  await page.locator("#__pinpoint-capture-host").waitFor({ state: "detached" });
   assert.deepEqual(await page.evaluate(() => window.openedTabs), [{ url: "http://127.0.0.1:4321/" }], "the Inbox opens after saving when enabled");
-  const inbox = join(projectRoot, "TouchUp");
+  const inbox = join(projectRoot, "Pinpoint");
   const files = await readdir(inbox);
   const noteName = files.find((name) => name.endsWith(".md"));
   assert.equal(files.includes(noteName.replace(/\.md$/, ".png")), true, "the screenshot is saved beside the note");
@@ -709,7 +709,7 @@ test("a fix can carry a type and an element screenshot, and the Queue shows both
   await page.locator("#big").click();
   await (await captureControl(page, "textarea")).fill("Make it smaller");
   await (await captureControl(page, ".save")).click();
-  await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+  await page.locator("#__pinpoint-capture-host").waitFor({ state: "detached" });
   await inboxPage.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await inboxPage.locator(".screenshot-selection rect").nth(1).waitFor({state:"attached"});
   const widths=await inboxPage.locator(".screenshot-selection rect").evaluateAll(rects=>rects.map(rect=>getComputedStyle(rect).strokeWidth));
@@ -732,7 +732,7 @@ test("Queue screenshot previews are bounded and their selection outlines follow 
     const response=await fetch(`${baseUrl}/api/screenshot?name=${encodeURIComponent(name)}`,{method:"PUT",headers:{"Content-Type":"image/png","X-Pinpoint-Selection":JSON.stringify({x:.1,y:.15,width:.7,height:.65})},body:Buffer.from(image,"base64")});
     assert.equal(response.status,200);
   }
-  const original=await readFile(join(projectRoot,"TouchUp",names[0].replace(/\.md$/, ".png")));
+  const original=await readFile(join(projectRoot,"Pinpoint",names[0].replace(/\.md$/, ".png")));
   await page.goto(baseUrl);
   for(const world of mainWorlds)for(const {index:palette} of activePalettes(world)) {
     await fetch(`${baseUrl}/api/appearance`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({design:world.id,layout:0,palette})});
@@ -759,7 +759,7 @@ test("Queue screenshot previews are bounded and their selection outlines follow 
       assert(history.x+history.width<=send.x+1,"History remains next to the submission action");
     }
   }
-  assert((await readFile(join(projectRoot,"TouchUp",names[0].replace(/\.md$/, ".png")))).equals(original),"changing themes never rewrites captured pixels");
+  assert((await readFile(join(projectRoot,"Pinpoint",names[0].replace(/\.md$/, ".png")))).equals(original),"changing themes never rewrites captured pixels");
 });
 
 test("History persists submitted batches and requests a single rollback without undoing other fixes",async(t)=>{
@@ -836,7 +836,7 @@ test("when VS Code cannot be opened the saved batch is copied for pasting, and a
   await page.locator("#copy-brief").click();
   await page.locator("#queue-status").filter({ hasText: "VS Code could not be opened automatically" }).waitFor();
   const [batch] = (await (await fetch(`${baseUrl}/api/history`)).json()).batches;
-  assert.equal(await page.evaluate(() => window.copiedBrief), handoffText(`/TouchUp batch ${batch.id}`));
+  assert.equal(await page.evaluate(() => window.copiedBrief), handoffText(`/Pinpoint batch ${batch.id}`));
   assert.equal(batch.fixes.length, 1, "the batch is saved even though the editor did not open");
   await rm(codeFail, { force: true });
   await rm(codeLog, { force: true });
@@ -850,8 +850,8 @@ test("when VS Code cannot be opened the saved batch is copied for pasting, and a
 
 test("fixes can be saved from local file pages, and older file routes in the index are repaired", async () => {
   const url = "file:///Users/test/My%20Site/index.html";
-  await writeFile(join(projectRoot, "TouchUp", ".touchup-pages.json"), JSON.stringify({ "legacy.md": "null/Users/test/My%20Site/index.html" }));
-  await writeFile(join(projectRoot, "TouchUp", "legacy.md"), "**Target:** #a\n**Fix:** old\n");
+  await writeFile(join(projectRoot, "Pinpoint", ".pinpoint-pages.json"), JSON.stringify({ "legacy.md": "null/Users/test/My%20Site/index.html" }));
+  await writeFile(join(projectRoot, "Pinpoint", "legacy.md"), "**Target:** #a\n**Fix:** old\n");
   for (const comment of ["First local fix", "Second local fix"]) {
     const response = await fetch(`${baseUrl}/api/feedback`, { method: "POST", body: JSON.stringify({ page: { url }, element: { selector: "#hero" }, comment }) });
     assert.equal(response.status, 201, await response.clone().text());
@@ -898,7 +898,7 @@ test("saving a fix plays a checkmark confirmation, and reduced motion shows it w
     assert.equal(state.covers, true, "the confirmation covers the whole panel");
     if (reducedMotion === "reduce") assert.equal(state.animated, 0);
     else assert(state.animated >= 3, "disc, tick and ring animate");
-    await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+    await page.locator("#__pinpoint-capture-host").waitFor({ state: "detached" });
   }
 });
 
@@ -1003,7 +1003,7 @@ test("save failures retain the description and allow a retry that saves one comp
   await page.route(`${baseUrl}/api/feedback`, async (route) => {
     attempts++;
     if (attempts === 1) {
-      await route.fulfill({ status: 500, json: { error: "Simulated TouchUp save failure." } });
+      await route.fulfill({ status: 500, json: { error: "Simulated Pinpoint save failure." } });
     } else {
       await route.continue();
     }
@@ -1014,15 +1014,15 @@ test("save failures retain the description and allow a retry that saves one comp
   const save = await captureControl(page, ".save");
   await note.fill(comment);
   await save.click();
-  await page.waitForFunction(() => window.captureShadow.querySelector(".notice").textContent === "Simulated TouchUp save failure.");
+  await page.waitForFunction(() => window.captureShadow.querySelector(".notice").textContent === "Simulated Pinpoint save failure.");
   assert.equal(await note.inputValue(), comment);
   assert.equal(await save.isEnabled(), true);
   const count = await fetch(`${baseUrl}/api/feedback?count=1`);
   assert.deepEqual(await count.json(), { count: 0 });
   await save.click();
-  await page.locator("#__touchup-capture-host").waitFor({ state: "detached" });
+  await page.locator("#__pinpoint-capture-host").waitFor({ state: "detached" });
   assert.equal(attempts, 2);
-  const inbox = join(projectRoot, "TouchUp");
+  const inbox = join(projectRoot, "Pinpoint");
   const notes = (await readdir(inbox)).filter((name) => name.endsWith(".md"));
   assert.equal(notes.length, 1);
   assert.equal(await readFile(join(inbox, notes[0]), "utf8"), `**Target:** [data-testid="submit"]\n**Fix:** ${comment}\n`);
@@ -1079,10 +1079,10 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   const folderRequests = [];
   await page.route("**/api/open-folder", (route) => {
     folderRequests.push(route.request().method());
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ path: "/projects/x/TouchUp" }) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ path: "/projects/x/Pinpoint" }) });
   });
   await page.getByRole("button", { name: "Open the Queue folder", exact: true }).click();
-  await page.getByText("Opened /projects/x/TouchUp", { exact: true }).waitFor();
+  await page.getByText("Opened /projects/x/Pinpoint", { exact: true }).waitFor();
   assert.deepEqual(folderRequests, ["POST"]);
   assert.equal(await page.locator("#copy-brief").evaluate((button) => button.parentElement?.classList.contains("header-actions")), true, "Send to Agent sits in the header");
   assert.equal(await page.locator(".storage-note").evaluate((note) => {
@@ -1142,7 +1142,7 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByText("Fix updated.", { exact: true }).waitFor();
   assert.equal(await page.locator(".feedback-item pre").textContent(), "Target: #checkout\nType: Media\nFix: Edited fix");
-  assert.equal(await readFile(join(projectRoot, "TouchUp", name), "utf8"), "**Target:** #checkout\n**Type:** Media\n**Fix:** Edited fix\n");
+  assert.equal(await readFile(join(projectRoot, "Pinpoint", name), "utf8"), "**Target:** #checkout\n**Type:** Media\n**Fix:** Edited fix\n");
   await page.locator("#copy-brief").click();
   await page.getByText("Opened your coding agent in VS Code with 1 fix. Nothing to paste.", { exact: false }).waitFor();
   const sentAt = Date.now();
@@ -1162,7 +1162,7 @@ test("the inbox reacts to focus events, preserves multiline text, and removes th
   await page.getByRole("button", { name: `Remove ${name}`, exact: true }).click();
   await page.getByText("No fixes yet", { exact: true }).waitFor();
   assert.equal(await page.locator("#item-count").textContent(), "(0 Fixes)");
-  await assert.rejects(stat(join(projectRoot, "TouchUp", name)), { code: "ENOENT" });
+  await assert.rejects(stat(join(projectRoot, "Pinpoint", name)), { code: "ENOENT" });
 });
 
 test("the Queue follows the theme chosen in the extension and switches supplied wordmarks", async (t) => {
@@ -1241,7 +1241,7 @@ test("the compact Pinpoint popup counts fixes, sends the full batch, and preserv
   await writeFile(codeFail, "");
   await page.locator("#send-to-agent").click();
   await page.locator("#message").filter({ hasText: "VS Code could not be opened automatically" }).waitFor();
-  assert.match(await page.evaluate(() => window.copiedBrief), /^\/TouchUp batch [a-f0-9-]{36}\n\nRead and follow/);
+  assert.match(await page.evaluate(() => window.copiedBrief), /^\/Pinpoint batch [a-f0-9-]{36}\n\nRead and follow/);
   await page.evaluate(() => { window.clipboardFailure = true; });
   await page.locator("#send-to-agent").click();
   await page.locator("#message").filter({ hasText: "the clipboard is unavailable. Copy this into your agent chat" }).waitFor();
@@ -1320,7 +1320,7 @@ test("the popup never enables handoff for empty, invalid, unavailable, or unperm
   }
   await page.route(`${baseUrl}/api/feedback?count=1`, (route) => route.fulfill({ status: 503, json: { error: "Unavailable" } }));
   await page.evaluate(() => refreshCount());
-  assert.match(await page.locator("#connection-help").textContent(), /Open TouchUp.command/);
+  assert.match(await page.locator("#connection-help").textContent(), /Open Pinpoint.command/);
   assert.equal(await page.locator("#send-to-agent").isDisabled(), true);
   const withoutAccess = await popupPage(t, false);
   assert.match(await withoutAccess.locator("#connection-help").textContent(), /Grant Queue access/);
@@ -1347,9 +1347,9 @@ test("offline actions use one concise status with accessible recovery help and a
   assert.equal(await help.isVisible(), false);
   await page.locator("#connection-indicator").hover();
   await help.waitFor({ state: "visible" });
-  assert.match(await help.textContent(), /TouchUp.command.*Terminal.*retry/);
+  assert.match(await help.textContent(), /Pinpoint.command.*Terminal.*retry/);
   assert.match(await help.textContent(), /not a live agent chat/);
-  assert.equal((await help.textContent()).match(/TouchUp.command/g).length, 1, "startup advice is never appended twice");
+  assert.equal((await help.textContent()).match(/Pinpoint.command/g).length, 1, "startup advice is never appended twice");
   await page.keyboard.press("Escape");
   assert.equal(await help.isVisible(), false, "Escape dismisses hover help without moving the pointer");
   await page.locator("#connection-indicator").focus();

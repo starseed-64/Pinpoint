@@ -32,7 +32,7 @@ function openInFileManager(directory: string) {
   });
 }
 
-// Opens only this project's TouchUp folder; the path never comes from the request.
+// Opens only this project's Pinpoint folder; the path never comes from the request.
 export const POST: APIRoute = async ({ request }) => {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Open the folder from the Queue page." }, { status: 403 });

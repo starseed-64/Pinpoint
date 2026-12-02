@@ -92,7 +92,7 @@ function showQueueFailure(error) {
   designContext.count = 0;
   sendButton.disabled = true;
   queueLabel.textContent = "Queue (?)";
-  setConnection("offline", error.guidance || `${error.message || "Could not load Queue."} Open TouchUp.command, then click this status to retry.`);
+  setConnection("offline", error.guidance || `${error.message || "Could not load Queue."} Open Pinpoint.command, then click this status to retry.`);
   renderAppearancePopup();
 }
 

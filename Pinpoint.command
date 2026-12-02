@@ -4,8 +4,8 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CAPTURE_DIR="$PROJECT_ROOT/feedback-capture"
 ARTIFACTS_DIR="$CAPTURE_DIR/artifacts"
-SIGNING_NOTICE="$ARTIFACTS_DIR/.touchup-signing-opened"
-INSTALL_CONFIRMED="$ARTIFACTS_DIR/.touchup-install-confirmed"
+SIGNING_NOTICE="$ARTIFACTS_DIR/.pinpoint-signing-opened"
+INSTALL_CONFIRMED="$ARTIFACTS_DIR/.pinpoint-install-confirmed"
 INBOX_URL="http://127.0.0.1:4321/"
 HEALTH_URL="${INBOX_URL}api/feedback?health=1"
 OPEN_BROWSER_PID=""
@@ -34,7 +34,7 @@ cd "$PROJECT_ROOT"
 if ! command -v code >/dev/null 2>&1 && [[ ! -x "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" ]]; then
   printf '%s\n' "Tip: Pinpoint can open your coding agent in VS Code with one click. Install VS Code from https://code.visualstudio.com/ (with GitHub Copilot) to enable it."
 fi
-PROJECT_ID="$(cd "$CAPTURE_DIR" && node -e 'const { createHash } = require("node:crypto"); const { resolve } = require("node:path"); console.log(createHash("sha256").update(resolve(process.env.FEEDBACK_PROJECT_ROOT ?? resolve(process.cwd(), ".."), "TouchUp")).digest("hex"));')"
+PROJECT_ID="$(cd "$CAPTURE_DIR" && node -e 'const { createHash } = require("node:crypto"); const { resolve } = require("node:path"); console.log(createHash("sha256").update(resolve(process.env.FEEDBACK_PROJECT_ROOT ?? resolve(process.cwd(), ".."), "Pinpoint")).digest("hex"));')"
 
 inbox_matches_project() {
   curl --silent --fail --max-time 2 "$HEALTH_URL" | node -e '
@@ -56,7 +56,11 @@ EXTENSION_NAME="$(node -p "require(process.argv[1]).name" "$CAPTURE_DIR/extensio
 EXTENSION_ID="$(node -p "require(process.argv[1]).browser_specific_settings.gecko.id" "$CAPTURE_DIR/extension/manifest.json")"
 PACKAGE_ZIP="$ARTIFACTS_DIR/Pinpoint_v$EXTENSION_VERSION.zip"
 SIGNED_XPI="$ARTIFACTS_DIR/Pinpoint_v$EXTENSION_VERSION.xpi"
-mkdir -p "$PROJECT_ROOT/TouchUp" "$ARTIFACTS_DIR"
+# Earlier versions were called TouchUp and kept fixes in TouchUp/; move them over once.
+if [[ -d "$PROJECT_ROOT/TouchUp" && ! -e "$PROJECT_ROOT/Pinpoint" ]]; then
+  mv "$PROJECT_ROOT/TouchUp" "$PROJECT_ROOT/Pinpoint"
+fi
+mkdir -p "$PROJECT_ROOT/Pinpoint" "$ARTIFACTS_DIR"
 
 if [[ ! -x "$CAPTURE_DIR/node_modules/.bin/astro" || ! -x "$CAPTURE_DIR/node_modules/.bin/web-ext" ]]; then
   printf '\n%s\n' "Installing Pinpoint dependencies..."
@@ -121,7 +125,7 @@ elif curl --silent --max-time 2 "$INBOX_URL" >/dev/null 2>&1; then
   printf '\n%s\n' \
     "Port 4321 is responding, but it is not a verified current Pinpoint for this project." \
     "Stop the existing service before launching this project's Pinpoint." \
-    "If it is an older TouchUp or Pinpoint build, stop it and relaunch it with the updated kit."
+    "If it is an older Pinpoint build, stop it and relaunch it with the updated kit."
   exit 1
 fi
 

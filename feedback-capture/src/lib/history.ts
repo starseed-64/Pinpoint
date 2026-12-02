@@ -34,7 +34,7 @@ function withHistoryLock<T>(operation:()=>Promise<T>) {
       try {handle=await open(path,"wx",0o600);}
       catch(error) {
         if(!(error instanceof Error)||!("code" in error)||error.code!=="EEXIST")throw error;
-        if(Date.now()>=deadline)throw new HistoryError("Fix history is busy. Retry. If a writer crashed, stop the Queue and agent, then remove TouchUp/.pinpoint-history/.write-lock before restarting.",409);
+        if(Date.now()>=deadline)throw new HistoryError("Fix history is busy. Retry. If a writer crashed, stop the Queue and agent, then remove Pinpoint/.pinpoint-history/.write-lock before restarting.",409);
         await delay(50);
       }
     }
@@ -97,7 +97,7 @@ export const submitBatch=()=>withHistoryLock(async()=>{
   if(!names.length)throw new HistoryError("There are no fixes to submit.",400);
   let pageIndex:Record<string,string>={};
   try {
-    const parsed:unknown=JSON.parse(await readFile(resolve(inboxDirectory,".touchup-pages.json"),"utf8"));
+    const parsed:unknown=JSON.parse(await readFile(resolve(inboxDirectory,".pinpoint-pages.json"),"utf8"));
     if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||!Object.values(parsed).every(value=>typeof value==="string")) {
       throw new Error("The Queue page index is invalid.");
     }
@@ -150,7 +150,7 @@ export const requestRollback=(id:string,name?:string)=>withHistoryLock(async()=>
   if(!eligible.length)throw new HistoryError("No applied fixes with recorded changes are available to roll back.",409);
   for(const fix of eligible)fix.rollbackRequestedAt=new Date().toISOString();
   await atomic(indexPath,batches);
-  return {command:`/TouchUp rollback ${id}${name?` ${name}`:""}`,count:eligible.length};
+  return {command:`/Pinpoint rollback ${id}${name?` ${name}`:""}`,count:eligible.length};
 });
 
 export async function historyScreenshot(id:string,name:string) {
@@ -162,7 +162,7 @@ export async function historyScreenshot(id:string,name:string) {
 }
 
 async function projectFile(path:string) {
-  if(!path||isAbsolute(path)||path.split(/[\\/]/).some(part=>!part||part==="."||part===".."||part===".git"||part==="TouchUp"||part===".env"||part.startsWith(".env."))) {
+  if(!path||isAbsolute(path)||path.split(/[\\/]/).some(part=>!part||part==="."||part===".."||part===".git"||part==="Pinpoint"||part===".env"||part.startsWith(".env."))) {
     throw new Error("Record explicit, project-relative source files only; exclude secrets and Pinpoint storage.");
   }
   const absolute=resolve(projectDirectory,path);

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" role="img" aria-labelledby="title">
-  <title id="title">TouchUp</title>
+  <title id="title">Pinpoint</title>
   <rect width="16" height="16" rx="3" fill="#c4f76c"/>
   <path d="M3 6V3h3M10 13h3v-3M3 10v3h3" fill="none" stroke="#111510" stroke-width="1.8"/>
   <path d="M10 3h3v3h-3z" fill="#111510"/>

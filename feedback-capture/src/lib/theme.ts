@@ -5,7 +5,7 @@ import { inboxDirectory } from "./inbox.ts";
 export const themes = ["dark", "light", "vice"] as const;
 export type Theme = (typeof themes)[number];
 
-const themePath = resolve(inboxDirectory, ".touchup-theme.json");
+const themePath = resolve(inboxDirectory, ".pinpoint-theme.json");
 
 export function isTheme(value: unknown): value is Theme {
   return typeof value === "string" && (themes as readonly string[]).includes(value);

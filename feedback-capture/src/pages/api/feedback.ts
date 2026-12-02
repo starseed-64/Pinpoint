@@ -9,7 +9,7 @@ import manifest from "../../../extension/manifest.json" with { type: "json" };
 
 export const prerender = false;
 
-const pageIndexPath = resolve(inboxDirectory, ".touchup-pages.json");
+const pageIndexPath = resolve(inboxDirectory, ".pinpoint-pages.json");
 const sequencePath = resolve(inboxDirectory, ".pinpoint-sequences.json");
 const maxFeedbackBytes = 16_000;
 type Note = { name: string; content: string };

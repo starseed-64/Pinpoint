@@ -9,7 +9,7 @@ itself edits or ships code.
 ## Mark and wordmark
 
 Use the supplied target/cursor symbol and Pinpoint wordmark, not the earlier
-TouchUp selected-pixel mark or an experimental Brand Lab variant. Keep the
+Pinpoint selected-pixel mark or an experimental Brand Lab variant. Keep the
 artwork's pink/violet color treatment intact. Do not redraw, stretch, add a
 glow, or alter the letterforms.
 
@@ -80,7 +80,7 @@ The default shortcut is **Option + Shift + P** on macOS.
 One connection indicator belongs in the main popup, below the tagline.
 **Agent is Connected / Agent is Offline** verifies only the local Queue;
 the hover/focus tooltip clarifies that no live agent conversation is checked.
-Offline help explains how to start `TouchUp.command` and keep its Terminal open.
+Offline help explains how to start `Pinpoint.command` and keep its Terminal open.
 Clicking the indicator retries the check or requests local access; Escape dismisses
 the tooltip. Recovery help stays available even if decorative action tooltips are
 disabled. Do not duplicate connection errors in another banner or in settings.
@@ -124,10 +124,10 @@ Check both the product name and retained add-on ID before synchronizing with
 a local service: the original project can also be named Pinpoint.
 
 New filenames connect a fix to its host project and creation date:
-`Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
+`Fix-Pinpoint-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Two final themes and cohesive Queue (v0.1.24)
+## Two final themes and cohesive Queue (v0.1.25)
 
 **Minimal** (id `tally`) and **Terminal** (the green, retro-terminal theme, id `relay`) are the
 two themes; Vector was retired. Both share a 24px rounded shell, a square gear, a large
@@ -218,7 +218,7 @@ retain the exact count. The Queue and handoff continue to include every fix.
 
 The extension persists the current interface/layout/palette locally. Queue color
 synchronization uses `/api/appearance` and the local
-`TouchUp/.pinpoint-appearance.json` setting. It does not rename or rewrite fixes.
+`Pinpoint/.pinpoint-appearance.json` setting. It does not rename or rewrite fixes.
 The capture panel follows palette changes without rebuilding or losing a draft.
 Layouts with a Queue preview read actual feedback, never synthetic recents.
 Duet reviews the ten most recent fixes in place and retains an explicit route
@@ -279,5 +279,5 @@ PNG icon sizes. Then run the browser tests and Firefox lint. Check 16px icons at
 actual size, not only enlarged.
 
 Current product screenshots use the working UI with synthetic feedback fixtures,
-not anyone's real reports. The older TouchUp brand board is historical, not the
+not anyone's real reports. The older Pinpoint brand board is historical, not the
 source for the current icon or wordmark.

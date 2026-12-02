@@ -20,8 +20,7 @@ for (const entry of entries.filter((entry) => entry.isFile() && /\.xpi$/i.test(e
   if (typeof manifest.version !== "string" || !/^\d+(?:\.\d+){0,3}$/.test(manifest.version)) {
     throw new Error(`${entry.name} has an invalid release version.`);
   }
-  const prefix = manifest.name === "TouchUp" ? "TouchUp" : "Pinpoint";
-  const filename = `${prefix}_v${manifest.version}.xpi`;
+  const filename = `Pinpoint_v${manifest.version}.xpi`;
   if (entry.name === filename) continue;
   const destinationPath = resolve(artifactsDirectory, filename);
 
