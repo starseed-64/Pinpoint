@@ -13,7 +13,7 @@ body { width: 296px; margin: 0; padding: 0; border: 0; color: var(--text); backg
 .connection-status::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ""; }
 .connection-status[data-state="connected"] { color: var(--success-text); }
 .connection-status[data-state="offline"] { color: var(--danger-text); }
-#connection-help { position: absolute; z-index: 3; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 10px 12px; color: var(--tooltip-text); background: var(--tooltip-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: 0 4px 16px #0003; font-size: 12px; line-height: 1.5; visibility: hidden; opacity: 0; transition: opacity 120ms; }
+#connection-help { position: absolute; z-index: 3; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 10px 12px; color: var(--tooltip-text); background: var(--tooltip-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: 0 4px 16px #0003; font-size: 12px; line-height: 1.5; visibility: hidden; opacity: 0; transition: opacity 110ms cubic-bezier(.2, .9, .25, 1); }
 #connection-help::before { position: absolute; top: -7px; left: 0; right: 0; height: 7px; content: ""; }
 .agent-connection:not([data-help-hidden]):hover #connection-help, .agent-connection:not([data-help-hidden]):focus-within #connection-help { visibility: visible; opacity: 1; }
 .divider { height: 1px; margin: 16px 0; background: var(--glass-border); }
@@ -56,10 +56,25 @@ html[data-tooltips="off"] .icon-button::after { display: none; }
 .link-button:disabled { text-decoration: none; cursor: default; }
 .theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .theme-options label { position: relative; display: block; }
-.theme-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme-options input { position: absolute; z-index: 1; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .theme-options span { display: grid; place-items: center; min-height: 40px; line-height: 1; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); font-size: 13px; font-weight: 600; transition: background-color 150ms ease; }
 .theme-options input:hover + span { background: var(--button-fill-hover); }
 .theme-options input:checked + span { background: var(--accent-fill); color: var(--accent-text); }
+
+@media (prefers-reduced-motion: no-preference) {
+	:root { --ease-snap: cubic-bezier(.2, .9, .25, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1); --ease-out: cubic-bezier(.16, 1, .3, 1); }
+	#main-view:not([hidden]), #settings-view:not([hidden]) { animation: view-in 180ms var(--ease-out) both; }
+	@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+	.button { transition: transform 150ms var(--ease-spring), background-color 110ms var(--ease-snap); }
+	.button:hover:not(:disabled) { transform: scale(1.03); }
+	.button:active:not(:disabled) { transform: scale(.96); transition-duration: 70ms; }
+	.theme-options span { transition: transform 150ms var(--ease-spring), background-color 110ms var(--ease-snap); }
+	.theme-options label:hover span { transform: scale(1.03); }
+	.theme-options label:active span { transform: scale(.96); transition-duration: 70ms; }
+	.back-button { transition: transform 150ms var(--ease-spring), background-color 110ms var(--ease-snap); }
+	.back-button:hover { transform: translateX(-2px) scale(1.06); }
+	.back-button:active { transform: scale(.92); transition-duration: 70ms; }
+}
 
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { transition-duration: 0.01ms !important; }

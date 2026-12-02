@@ -3,7 +3,7 @@ const commandName = "start-element-selection";
 const defaultShortcut = "Alt+Shift+P";
 const settingDefaults = { theme: "dark", tooltipDelay: "500", autoOpenInbox: false, screenshot: true };
 const designReady = import("./designs.mjs");
-let currentAppearance = { design: "vector", layout: 0, palette: 0 };
+let currentAppearance = { design: "tally", layout: 0, palette: 0 };
 let designLibrary;
 let appliedDesignTokens = [];
 let appearanceSync = Promise.resolve();
@@ -66,7 +66,7 @@ async function loadAppearance() {
       await applyAppearance(migrated);
       for (const status of document.querySelectorAll("[data-appearance-status]")) {
         status.textContent = library.isRetiredAppearance(stored.appearance)
-          ? "Your previous design was retired. Vector is selected; the two main themes and earlier studies are available below."
+          ? "Your previous design was retired. Minimal is selected; the two main themes are available below."
           : "Your saved layout was updated to the compact reference. Your color selection is preserved.";
       }
     } else await applyAppearance(stored.appearance);

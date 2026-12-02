@@ -15,7 +15,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .shortcut-copy { min-width: 0; }
 kbd { display: inline-block; padding: 3px 6px; color: var(--text); background: var(--button-fill-hover); border: 1px solid var(--glass-border); border-radius: 6px; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
 .shortcut-message { min-height: 1em; }
-.button { min-height: 44px; line-height: 1; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0.75rem 1.5rem; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); color: var(--text); font: 600 13px var(--font-sans); text-decoration: none; text-shadow: inherit; cursor: pointer; transition: background-color 150ms ease; }
+.button { min-height: 44px; line-height: 1; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0.75rem 1.5rem; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); color: var(--text); font: 600 13px var(--font-sans); text-decoration: none; text-shadow: inherit; cursor: pointer; }
 .button:hover:not(:disabled) { background: var(--button-fill-hover); }
 .button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .button:disabled { opacity: .6; cursor: default; }
@@ -28,7 +28,7 @@ kbd { display: inline-block; padding: 3px 6px; color: var(--text); background: v
 .check { flex: 0 0 auto; width: 24px; height: 24px; margin: 0; accent-color: var(--pink-text); cursor: pointer; }
 .theme-options { display: grid; grid-template-columns: repeat(3, 5rem); gap: 8px; flex: 0 0 auto; }
 .theme-options label { position: relative; display: block; }
-.theme-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme-options input { position: absolute; z-index: 1; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .theme-options span { display: grid; place-items: center; min-height: 44px; line-height: 1; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--button-fill); font-size: 13px; font-weight: 600; transition: background-color 150ms ease; }
 .theme-options input:hover + span { background: var(--button-fill-hover); }
 .theme-options input:checked + span { background: var(--accent-fill); color: var(--accent-text); }
@@ -41,6 +41,15 @@ kbd { display: inline-block; padding: 3px 6px; color: var(--text); background: v
   .button { align-self: flex-start; }
   .theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (prefers-reduced-motion: no-preference) {
+  :root { --ease-snap: cubic-bezier(.2, .9, .25, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1); }
+  .button { transition: transform 150ms var(--ease-spring), background-color 110ms var(--ease-snap); }
+  .button:hover:not(:disabled) { transform: scale(1.04); }
+  .button:active:not(:disabled) { transform: scale(.95); transition-duration: 70ms; }
+  .theme-options span { transition: transform 150ms var(--ease-spring), background-color 110ms var(--ease-snap); }
+  .theme-options label:hover span { transform: scale(1.03); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
   .button:hover:not(:disabled) { transform: none; }

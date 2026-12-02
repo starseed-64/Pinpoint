@@ -13,7 +13,7 @@
       .outline { position:fixed; display:none; border:2px solid var(--pin-color,#f70898); box-shadow:0 0 0 1px #151216; background:var(--hover-fill,rgba(247,8,152,.08)); border-radius:0; pointer-events:none; }
       .outline[data-selected] { background:var(--selected-fill,rgba(247,8,152,.25)); }
       .outline::after { content:""; position:absolute; top:-4px; right:-4px; width:7px; height:7px; background:var(--pin-color,#f70898); border:1px solid #151216; }
-      .panel { --fg:#f5f0f5; --muted:#b6aab8; --panel-bg:#211c22; --panel-border:#443848; --field-bg:#151216; --field-border:#79667f; --btn-bg:#302734; --btn-hover:#403247; --accent:#f70898; --accent-hover:#ff39b0; --accent-text:#160b12; position:fixed; top:16px; left:16px; width:min(380px,calc(100vw - 32px)); max-height:calc(100vh - 32px); padding:20px; overflow:auto; isolation:isolate; color:var(--fg); background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.16); pointer-events:auto; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+      .panel { --ease-snap:cubic-bezier(.2,.9,.25,1); --ease-spring:cubic-bezier(.34,1.56,.64,1); --fg:#f5f0f5; --muted:#b6aab8; --panel-bg:#211c22; --panel-border:#443848; --field-bg:#151216; --field-border:#79667f; --btn-bg:#302734; --btn-hover:#403247; --accent:#f70898; --accent-hover:#ff39b0; --accent-text:#160b12; position:fixed; top:16px; left:16px; width:min(380px,calc(100vw - 32px)); max-height:calc(100vh - 32px); padding:20px; overflow:auto; isolation:isolate; color:var(--fg); background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.16); pointer-events:auto; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
       .panel[data-theme="light"] { --fg:#252125; --muted:#6b5b6d; --panel-bg:#fff; --panel-border:#d9ccd9; --field-bg:#f7f3f7; --field-border:#99869e; --btn-bg:#f0e8f0; --btn-hover:#e6d9e7; color-scheme:light; }
       .panel[data-theme="vice"] { --fg:#f7efe7; --muted:#c5b3a1; --panel-bg:#2a221c; --panel-border:#594637; --field-bg:#201914; --field-border:#806753; --btn-bg:#382d23; --btn-hover:#493a2b; --accent:#f5ca88; --accent-hover:#ffdda6; --accent-text:#201914; }
       .panel[hidden] { display:none; }
@@ -30,17 +30,21 @@
       textarea::placeholder { color:var(--fg); opacity:.7; }
       textarea:focus-visible { border-color:var(--fg); outline:2px solid var(--fg); outline-offset:2px; }
       .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
-      button { min-height:42px; padding:0 16px; color:var(--fg); background:var(--btn-bg); border:1px solid var(--panel-border); border-radius:6px; font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; cursor:pointer; transition:background-color 150ms ease; }
+      button { min-height:42px; padding:0 16px; color:var(--fg); background:var(--btn-bg); border:1px solid var(--panel-border); border-radius:6px; font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; cursor:pointer; }
       button:hover { background:var(--btn-hover); }
       button:focus-visible { outline:2px solid var(--fg); outline-offset:3px; }
       .save { color:var(--accent-text); background:var(--accent); }
       .save:hover { background:var(--accent-hover); }
       .save:disabled { opacity:.7; cursor:wait; transform:none; }
       .notice { min-height:16px; margin:9px 0 0; color:var(--fg); font-size:12px; }
-      .panel[data-frame="glass"] { background:color-mix(in srgb,var(--panel-bg),transparent 28%); -webkit-backdrop-filter:blur(26px) saturate(1.7); backdrop-filter:blur(26px) saturate(1.7); border-color:color-mix(in srgb,var(--fg),transparent 84%); border-radius:18px; box-shadow:inset 0 1px 0 color-mix(in srgb,#fff,transparent 68%),0 22px 56px #0000004a; }
-      .panel[data-frame="glass"] textarea, .panel[data-frame="glass"] select { background:color-mix(in srgb,var(--field-bg),transparent 40%); }
+      /* Glass: borderless, frosted, lit from above. The page behind really is blurred. */
+      .panel[data-frame="glass"] { border-color:transparent; border-radius:26px; background:radial-gradient(120% 70% at 0% 0%,color-mix(in srgb,var(--accent),transparent 80%),transparent 60%),linear-gradient(180deg,color-mix(in srgb,#fff,transparent 82%),color-mix(in srgb,#fff,transparent 95%) 38%,color-mix(in srgb,#000,transparent 92%)),color-mix(in srgb,var(--panel-bg),transparent 38%); -webkit-backdrop-filter:blur(44px) saturate(190%) brightness(1.04); backdrop-filter:blur(44px) saturate(190%) brightness(1.04); box-shadow:inset 0 1px 1px color-mix(in srgb,#fff,transparent 52%),inset 0 -22px 40px -30px color-mix(in srgb,#000,transparent 70%),0 30px 70px -18px #0000007a,0 4px 14px #00000026; }
+      .panel[data-frame="glass"] textarea, .panel[data-frame="glass"] select { border-color:color-mix(in srgb,var(--fg),transparent 90%); border-radius:12px; background:color-mix(in srgb,var(--field-bg),transparent 58%); box-shadow:inset 0 1px 2px #0000001f; }
+      .panel[data-frame="glass"] button { border-color:transparent; border-radius:12px; background:color-mix(in srgb,var(--fg),transparent 90%); box-shadow:inset 0 1px 0 color-mix(in srgb,#fff,transparent 70%); }
+      .panel[data-frame="glass"] button:hover { background:color-mix(in srgb,var(--fg),transparent 84%); }
+      .panel[data-frame="glass"] .save { background:linear-gradient(180deg,color-mix(in srgb,var(--accent),#fff 26%),var(--accent) 70%); box-shadow:inset 0 1px 0 color-mix(in srgb,#fff,transparent 40%),0 8px 20px -8px color-mix(in srgb,var(--accent),transparent 30%); }
       .done { position:absolute; inset:0; z-index:3; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; border-radius:inherit; background:var(--panel-bg); color:var(--fg); text-align:center; }
-      .panel[data-frame="glass"] .done { background:color-mix(in srgb,var(--panel-bg),transparent 12%); }
+      .panel[data-frame="glass"] .done { background:transparent; }
       .done[data-show] { display:flex; }
       .done svg { width:64px; height:64px; overflow:visible; }
       .panel[data-saved] > :not(.done) { opacity:0; pointer-events:none; }
@@ -49,12 +53,21 @@
       .done-ring { fill:none; stroke:var(--accent); stroke-width:1.5; opacity:0; transform-origin:26px 26px; }
       .done p { margin:0; font:600 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
       @media (prefers-reduced-motion: no-preference) {
+        .panel:not([hidden]):not([data-saved]) { animation:panel-in 240ms var(--ease-spring) both; }
+        @keyframes panel-in { from { opacity:0; transform:translateY(-8px) scale(.95); } to { opacity:1; transform:none; } }
+        button { transition:transform 150ms var(--ease-spring),background-color 110ms var(--ease-snap),box-shadow 160ms var(--ease-snap); }
+        button:hover:not(:disabled) { transform:scale(1.04); }
+        button:active:not(:disabled) { transform:scale(.95); transition-duration:70ms; }
+        textarea,select { transition:border-color 120ms var(--ease-snap),box-shadow 180ms var(--ease-snap),background-color 120ms var(--ease-snap); }
+        textarea:focus-visible,select:focus-visible { box-shadow:0 0 0 4px color-mix(in srgb,var(--accent),transparent 78%); }
+        .notice:not(:empty) { animation:notice-in 180ms var(--ease-snap) both; }
+        @keyframes notice-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
         .panel[data-saved] > :not(.done) { transition:opacity 100ms ease-out; }
-        .done[data-show] { animation:done-in 140ms 90ms ease-out both; }
-        .done[data-show] .done-disc { animation:done-disc 380ms 150ms cubic-bezier(.2,.9,.25,1.25) both; }
-        .done[data-show] .done-tick { animation:done-tick 300ms 320ms cubic-bezier(.65,0,.35,1) both; }
-        .done[data-show] .done-ring { animation:done-ring 560ms 360ms ease-out both; }
-        .done[data-show] p { animation:done-text 260ms 440ms ease-out both; }
+        .done[data-show] { animation:done-in 120ms 70ms var(--ease-snap) both; }
+        .done[data-show] .done-disc { animation:done-disc 340ms 120ms cubic-bezier(.2,.9,.25,1.25) both; }
+        .done[data-show] .done-tick { animation:done-tick 260ms 270ms cubic-bezier(.65,0,.35,1) both; }
+        .done[data-show] .done-ring { animation:done-ring 520ms 300ms var(--ease-snap) both; }
+        .done[data-show] p { animation:done-text 220ms 360ms var(--ease-snap) both; }
         @keyframes done-in { from { opacity:0; } to { opacity:1; } }
         @keyframes done-disc { 0% { transform:scale(.3); opacity:0; } 60% { transform:scale(1.12); opacity:1; } 100% { transform:scale(1); } }
         @keyframes done-tick { from { stroke-dashoffset:34; } to { stroke-dashoffset:0; } }
@@ -202,7 +215,8 @@
     if (panel.hasAttribute("data-saved")) return;
     const margin = 16;
     const gap = 12;
-    const { width, height } = panel.getBoundingClientRect();
+    // Layout size, so the opening animation's scale does not skew the placement.
+    const { offsetWidth: width, offsetHeight: height } = panel;
     const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
     const left = clamp(rect.left, 0, window.innerWidth);
     const right = clamp(rect.right, 0, window.innerWidth);

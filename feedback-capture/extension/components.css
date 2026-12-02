@@ -4,9 +4,12 @@
 .pinpoint-action.pinpoint-secondary { color:var(--text); background:var(--button-fill); border:1px solid var(--glass-border); }
 .pinpoint-action .send-icon,.pinpoint-action .action-icon { display:block; flex:none; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 @media(prefers-reduced-motion:no-preference) {
-  .pinpoint-action { transition:transform 160ms ease,background-color 160ms ease,box-shadow 160ms ease; }
-  .pinpoint-action:is(:hover,:focus-visible):not(:disabled) { transform:scale(1.03); }
-  .pinpoint-action:active:not(:disabled) { transform:scale(.97); }
+  .pinpoint-action { transition:transform 150ms var(--ease-spring,cubic-bezier(.34,1.56,.64,1)),background-color 110ms var(--ease-snap,cubic-bezier(.2,.9,.25,1)),border-color 110ms var(--ease-snap,cubic-bezier(.2,.9,.25,1)),box-shadow 160ms var(--ease-snap,cubic-bezier(.2,.9,.25,1)),color 110ms; }
+  .pinpoint-action:is(:hover,:focus-visible):not(:disabled) { transform:scale(1.04); }
+  .pinpoint-action:active:not(:disabled) { transform:scale(.95); transition-duration:70ms; }
+  .pinpoint-action .send-icon,.pinpoint-action .action-icon { transition:transform 200ms var(--ease-spring,cubic-bezier(.34,1.56,.64,1)); }
+  .pinpoint-send:is(:hover,:focus-visible):not(:disabled) .send-icon { transform:translate(2px,-2px); }
+  .pinpoint-history:is(:hover,:focus-visible) .action-icon { transform:rotate(-30deg); }
 }
 @media(prefers-reduced-motion:reduce) {
   .pinpoint-action,.pinpoint-action * { transition:none!important; animation:none!important; }

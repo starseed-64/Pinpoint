@@ -36,18 +36,17 @@ test("live layouts escape external page context and saved feedback", () => {
   }
 });
 
-test("only the three final themes remain, each with a dark and a bright palette", () => {
-  assert.deepEqual(designWorlds.map(world => world.id),["vector","relay","tally"]);
-  assert.deepEqual(mainAppearances.map(appearance => appearance.design),["vector","relay","tally"]);
+test("only the two final themes remain, each with a dark and a bright palette", () => {
+  assert.deepEqual(designWorlds.map(world => world.id),["tally","relay"]);
+  assert.deepEqual(mainAppearances.map(appearance => appearance.design),["tally","relay"]);
   for (const world of designWorlds) {
     assert.deepEqual([...new Set(activePalettes(world).map(({theme}) => theme.scheme))].sort(), ["dark", "light"], `${world.name} needs both a dark and a bright theme`);
   }
   assert.deepEqual(Object.fromEntries(designWorlds.map(world => [world.id, activePalettes(world).map(({theme}) => theme.name)])),{
-    vector:["Ink / Pink","Porcelain"],
-    relay:["Chalk / Green","Phosphor"],
     tally:["Ink / Hot Pink","Paper / Pink"],
+    relay:["Chalk / Green","Phosphor"],
   });
-  assert.deepEqual(designWorlds.map(world => world.name),["Vector","Terminal","Tally"]);
+  assert.deepEqual(designWorlds.map(world => world.name),["Minimal","Terminal"]);
   assert(designWorlds.every(world => world.layouts.length === 1), "no theme asks for a layout choice");
 });
 
@@ -75,9 +74,9 @@ test("retired selections are recognized for migration, but corrupt and unknown s
   }
 });
 
-test("Vector and Relay share one compact composition and migrate previous layouts without losing color choices", () => {
-  assert.deepEqual(mainWorlds.map(world=>world.id),["vector","relay","tally"]);
-  for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) {
+test("Terminal keeps its compact composition and migrates previous layouts without losing color choices", () => {
+  assert.deepEqual(mainWorlds.map(world=>world.id),["tally","relay"]);
+  for (const world of mainWorlds.filter(world=>world.id==="relay")) {
     assert.equal(world.layouts.length,1);
     for (const layout of [1,2]) for (const {index} of activePalettes(world)) {
       assert.deepEqual(getAppearanceMigration({design:world.id,layout,palette:index}),{design:world.id,layout:0,palette:index});
@@ -88,7 +87,7 @@ test("Vector and Relay share one compact composition and migrate previous layout
   }
   assert.deepEqual(getAppearanceMigration({design:"tally",layout:3,palette:1}),{design:"tally",layout:0,palette:1},"Tally's removed Send styles fall back to the solid pair");
   assert.deepEqual(getAppearanceMigration({design:"duet",layout:0,palette:1}),mainAppearances[0],"a removed theme falls back to the default");
-  for (const appearance of mainAppearances.filter(appearance=>["vector","relay"].includes(appearance.design))) {
+  for (const appearance of mainAppearances.filter(appearance=>appearance.design==="relay")) {
     const html=renderDesign(appearance,{mode:"ready",count:5,guidance:"",host:"open.spotify.com",pageTitle:"Spotify",shortcut:"⌥⇧P"});
     assert(html.includes('class="reference-header"'));
     assert(html.includes('class="reference-summary"'));
@@ -97,21 +96,21 @@ test("Vector and Relay share one compact composition and migrate previous layout
     assert(html.includes('>05</strong>'));
     assert(html.includes('aria-label="Queue (5 fixes)"'));
     assert(html.includes("in your<br>current<br>Queue"), "the count label has three lines");
-    assert(html.includes('<i class="shortcut-icon" aria-hidden="true"></i>') && html.includes("<span>⌥ + ⇧ + P</span>"), "the shortcut is the third line beside the count, drawn with a keyboard icon");
+    assert(html.includes("<span>⌥ + ⇧ + P</span>") && !html.includes("shortcut-icon"), "the shortcut is the third line beside the count, as text only");
     assert(!/>Shortcut:/.test(html.replace(/<span class="design-sr">Shortcut: <\/span>/g,"")), "the word Shortcut is not visible");
   }
 });
 
 test("removed palettes migrate to the nearest remaining one and can no longer be selected", () => {
-  for (const [design,removed,replacement] of [["vector",1,0],["relay",1,3],["relay",2,0],["tally",2,0]]) {
+  for (const [design,removed,replacement] of [["relay",1,3],["relay",2,0],["tally",2,0]]) {
     assert.equal(isAppearance({design,layout:0,palette:removed}),false,`${design}/${removed} is retired`);
     assert.deepEqual(getAppearanceMigration({design,layout:0,palette:removed}),{design,layout:0,palette:replacement});
   }
   assert.deepEqual(mainAppearances.find(appearance => appearance.design === "relay"),{design:"relay",layout:0,palette:3},"Relay opens in the Phosphor terminal");
-  assert.equal(getAppearanceMigration({design:"vector",layout:0,palette:0}),undefined,"valid choices are left alone");
+  assert.equal(getAppearanceMigration({design:"tally",layout:0,palette:0}),undefined,"valid choices are left alone");
 });
 
-test("Tally leads with the count and puts Add Pin and Send Queue side by side", () => {
+test("Minimal leads with the count and puts Add Pin and Send Queue side by side", () => {
   const tally = designWorlds.find(world => world.id === "tally");
   for (let layout = 0; layout < tally.layouts.length; layout++) {
     const html = renderDesign({design:"tally",layout,palette:0},{mode:"ready",count:5,guidance:"",host:"example.test",pageTitle:"Example",shortcut:"⌥⇧P"});
@@ -120,14 +119,18 @@ test("Tally leads with the count and puts Add Pin and Send Queue side by side", 
     assert(html.includes('aria-label="Send Queue To Agent"') && html.includes("<span>Send Queue</span>"), "the visible label is the short Send Queue");
     assert(/<div class="agent-connection" hidden>/.test(html), "the connected status is not shown");
     assert(html.includes('aria-label="Add Pin"') && html.includes('class="target"'), "capture uses the select icon, not a plus");
-    assert(html.includes("<span>⌥ + ⇧ + P</span>") && html.includes('class="shortcut-icon"'), "a keyboard icon replaces the word Shortcut");
+    assert(html.includes("<span>⌥ + ⇧ + P</span>") && !html.includes("shortcut-icon"), "the shortcut is text only, without an icon");
     assert(!html.includes('M12 5v14M5 12h14'), "no plus icon remains");
   }
 });
 
-test("Minimal is retired and falls back to Vector", () => {
-  assert.equal(isAppearance({design:"minimal",layout:0,palette:0}),false);
-  assert.deepEqual(getAppearanceMigration({design:"minimal",layout:0,palette:1}),mainAppearances[0]);
+test("Vector and the old Minimal are retired and fall back to the Minimal theme", () => {
+  assert.equal(mainAppearances[0].design,"tally");
+  for (const design of ["minimal","vector"]) {
+    assert.equal(isAppearance({design,layout:0,palette:0}),false);
+    assert.deepEqual(getAppearanceMigration({design,layout:0,palette:1}),mainAppearances[0]);
+  }
+  assert.deepEqual(getAppearanceMigration({design:"vector",layout:3,palette:2}),mainAppearances[0],"a saved Vector layout and palette are recovered too");
 });
 
 test("handoff and agent status use the same names in every layout", () => {

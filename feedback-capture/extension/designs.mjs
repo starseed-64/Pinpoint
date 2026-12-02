@@ -5,44 +5,7 @@
 /** @type {World[]} */
 const originalWorlds = [
   {
-    id: "vector", number: "01", name: "Vector", position: "Small surface. A very clear point.",
-    intro: "The pink finalist, rebuilt around your reference: the wordmark and a square gear above a generous Queue count, with agent status and page context alongside it. Two confident actions finish the surface.",
-    typography: "Clean system sans, light tabular numerals, and compact, readable action labels.",
-    geometry: "A 24px rounded shell, softly rounded controls, and a shared two-column composition.",
-    hierarchy: "The count opens the Queue. Add Pin captures an element. Send hands the complete batch to the agent workflow.",
-    strongest: "Matches the compact reference without losing the live count, context, settings, or handoff.",
-    risk: "The count is navigation as well as a metric. Its label, tooltip, hover, and keyboard focus keep that discoverable.",
-    feeling: "Precise, fast, slightly electric", best: "Brand clarity + everyday use", compromise: "Needs restraint with micro-detail", start: "A / Ink–Pink",
-    themes: [
-      { name:"Ink / Pink", bg:"#111116", panel:"#1b1b24", fg:"#f4f3fa", muted:"#b4b1c6", line:"#3d3b4a", accent:"#fc0aa6", on:"#210816", soft:"#342039", scheme:"dark" },
-      { retired:true, replacedBy:0, name:"Velvet / Pink", bg:"#231723", panel:"#302031", fg:"#fff2fc", muted:"#d1b3ca", line:"#65435d", accent:"#ff83cf", on:"#3d102b", soft:"#45283e", scheme:"dark" },
-      { name:"Porcelain", bg:"#f4f3f6", panel:"#ffffff", fg:"#24212d", muted:"#6c6071", line:"#cec8d5", accent:"#a80068", on:"#ffffff", soft:"#eadfe8", scheme:"light" },
-    ],
-    layouts: [
-      { name:"The compact", w:400, h:252, description:"Wordmark and gear on top. Queue count on the left, live connection and page on the right, with Add Pin and Send Queue To Agent beneath.", tradeoff:"No recent-fix list in the popup. Click the count to review every fix in the full Queue." },
-    ],
-  },
-  {
-    id:"relay", number:"02", name:"Terminal", position:"Same clear layout. A sharper green personality.",
-    intro:"The green finalist brings the open-manifest reference into the same compact composition as Vector. Acid green, monospace figures, a small manifest masthead, and dark dispatch controls give it a distinct voice.",
-    typography:"Monospace, slashed-zero numerals, and bold uppercase action labels.",
-    geometry:"The same 24px rounded shell and two-column grid, with firmer green-theme controls and an inset keyline.",
-    hierarchy:"Batch count and context share one row. Capture and handoff share the next. The entire Queue remains one click away.",
-    strongest:"Preserves the green reference's unmistakable character without the tall list or oversized footprint.",
-    risk:"Uppercase monospace labels need room. Both action targets retain comfortable padding and visible focus.",
-    feeling:"Purposeful, technical, confident", best:"Batch-first developer workflows", compromise:"More demanding visual density", start:"B / Concrete–Orange",
-    themes:[
-      { name:"Chalk / Green", bg:"#edf1dc", panel:"#f8fce8", fg:"#23311c", muted:"#57644b", line:"#b2bea0", accent:"#2a4222", on:"#f3fbdc", soft:"#dde6c9", scheme:"light" },
-      { retired:true, replacedBy:3, name:"Night / Acid", bg:"#151d15", panel:"#202b1c", fg:"#f1f8df", muted:"#b5c5a1", line:"#50613f", accent:"#e7f967", on:"#202b12", soft:"#303e25", scheme:"dark" },
-      { retired:true, replacedBy:0, name:"Acid / Ink", bg:"#eff767", panel:"#f8fbb5", fg:"#20271c", muted:"#586133", line:"#9ca34a", accent:"#20271c", on:"#f6f9c4", soft:"#d5df55", scheme:"light" },
-      { name:"Phosphor", bg:"#060b07", panel:"#0c150d", fg:"#b8ffc9", muted:"#72c487", line:"#1f4a2a", accent:"#39ff6a", on:"#031006", soft:"#10241a", scheme:"dark" },
-    ],
-    layouts:[
-      { name:"The compact", w:400, h:252, description:"The same reference layout as Vector, with an open-manifest masthead, monospace Queue count, live page context, and two dispatch controls.", tradeoff:"The recent-fix list moves out of the popup. Open the Queue from the large count to review the full batch." },
-    ],
-  },
-  {
-    id:"tally", number:"03", name:"Tally", position:"One big number. Two clearly different actions.",
+    id:"tally", number:"01", name:"Minimal", position:"One big number. Two clearly different actions.",
     intro:"A count-first popup: the Queue number is the hero, the wordmark and settings frame it, and two full-width actions finish the surface. Two solid actions sit side by side beneath it.",
     typography:"System sans with a very large, light, tabular count and compact, bold action labels.",
     geometry:"A 24px rounded shell, softly rounded full-width controls, and a centered column with generous air around the count.",
@@ -58,23 +21,41 @@ const originalWorlds = [
       { name:"Solid pair", w:340, h:316, fluid:true, description:"Both actions share the solid accent fill: Add Pin beside Send Queue, under a very large Queue count.", tradeoff:"The two buttons carry the same weight; only the icon and label tell them apart." },
     ],
   },
+  {
+    id:"relay", number:"02", name:"Terminal", position:"Same clear layout. A sharper green personality.",
+    intro:"The green finalist brings the open-manifest reference into a compact two-column composition. Acid green, monospace figures, a small manifest masthead, and dark dispatch controls give it a distinct voice.",
+    typography:"Monospace, slashed-zero numerals, and bold uppercase action labels.",
+    geometry:"The same 24px rounded shell and two-column grid, with firmer green-theme controls and an inset keyline.",
+    hierarchy:"Batch count and context share one row. Capture and handoff share the next. The entire Queue remains one click away.",
+    strongest:"Preserves the green reference's unmistakable character without the tall list or oversized footprint.",
+    risk:"Uppercase monospace labels need room. Both action targets retain comfortable padding and visible focus.",
+    feeling:"Purposeful, technical, confident", best:"Batch-first developer workflows", compromise:"More demanding visual density", start:"B / Concrete–Orange",
+    themes:[
+      { name:"Chalk / Green", bg:"#edf1dc", panel:"#f8fce8", fg:"#23311c", muted:"#57644b", line:"#b2bea0", accent:"#2a4222", on:"#f3fbdc", soft:"#dde6c9", scheme:"light" },
+      { retired:true, replacedBy:3, name:"Night / Acid", bg:"#151d15", panel:"#202b1c", fg:"#f1f8df", muted:"#b5c5a1", line:"#50613f", accent:"#e7f967", on:"#202b12", soft:"#303e25", scheme:"dark" },
+      { retired:true, replacedBy:0, name:"Acid / Ink", bg:"#eff767", panel:"#f8fbb5", fg:"#20271c", muted:"#586133", line:"#9ca34a", accent:"#20271c", on:"#f6f9c4", soft:"#d5df55", scheme:"light" },
+      { name:"Phosphor", bg:"#060b07", panel:"#0c150d", fg:"#b8ffc9", muted:"#72c487", line:"#1f4a2a", accent:"#39ff6a", on:"#031006", soft:"#10241a", scheme:"dark" },
+    ],
+    layouts:[
+      { name:"The compact", w:400, h:252, description:"The compact reference layout, with an open-manifest masthead, monospace Queue count, live page context, and two dispatch controls.", tradeoff:"The recent-fix list moves out of the popup. Open the Queue from the large count to review the full batch." },
+    ],
+  },
 ];
 
 export const designWorlds = originalWorlds;
 export const mainAppearances = Object.freeze([
-  Object.freeze({design:"vector",layout:0,palette:0}),
-  Object.freeze({design:"relay",layout:0,palette:3}),
   Object.freeze({design:"tally",layout:0,palette:0}),
+  Object.freeze({design:"relay",layout:0,palette:3}),
 ]);
 export const mainWorlds = designWorlds.filter(world => mainAppearances.some(appearance => appearance.design === world.id));
 export const curatedDefault = mainAppearances[0];
-const retiredDesigns = new Set(["folio","pebble","prism","studio","ticket","island","redline","console","stack","transport","tide","tack","lapel","selvedge","aster","plunger","lodestone","ricochet","pennant","clasp","anchor","punch","crosshair","brooch","bulletin","pivot","holding","minimal","meridian","specimen","thread","dot","flux","quiet","circuit","duet","dial","sentence","brutal"]);
+const retiredDesigns = new Set(["folio","pebble","prism","studio","ticket","island","redline","console","stack","transport","tide","tack","lapel","selvedge","aster","plunger","lodestone","ricochet","pennant","clasp","anchor","punch","crosshair","brooch","bulletin","pivot","holding","minimal","vector","meridian","specimen","thread","dot","flux","quiet","circuit","duet","dial","sentence","brutal"]);
 
 /** Recognize removed, previously valid choices without accepting corrupt settings. */
 export function isRetiredAppearance(value) {
   if (!value || typeof value !== "object") return false;
   const {design,layout,palette} = value;
-  const maxLayout = ["prism","studio"].includes(design) ? 0 : ["folio","pebble","island","meridian","specimen","thread","dot","flux","quiet","dial","sentence","brutal"].includes(design) ? 2 : 1;
+  const maxLayout = design === "vector" ? 4 : ["prism","studio"].includes(design) ? 0 : ["folio","pebble","island","meridian","specimen","thread","dot","flux","quiet","dial","sentence","brutal"].includes(design) ? 2 : 1;
   return retiredDesigns.has(design) && Number.isInteger(layout) && layout >= 0 && layout <= maxLayout
     && Number.isInteger(palette) && palette >= 0 && palette <= (design === "pebble" ? 3 : 2);
 }
@@ -173,13 +154,12 @@ export function renderDesign(appearance, context) {
   const send = (_world, content = `${sendName} ${icon("arrow")}`, cls = "cta") => `<button class="${cls}" type="button" data-action="send" aria-label="${sendName}" title="${sendName}"${context.mode !== "ready" || !context.count ? " disabled" : ""}>${content}</button>`;
   const compact = () => `<header class="reference-header">${world.id === "relay" ? '<div class="reference-manifest"><span>PINPOINT</span><small>OPEN MANIFEST</small></div>' : logo()}${gear()}</header><div class="reference-summary">${queue(null,`<strong class="${context.mode === "ready" && context.count > 99 ? "is-capped" : ""}">${pad()}</strong><span>in your<br>current<br>Queue</span>`,"reference-count")}<div class="reference-context">${live()}<span class="project" title="${escapeHTML(`${context.host} — ${context.pageTitle}`)}"><span class="reference-host">${escapeHTML(context.pageTitle || context.host)}</span></span><span class="reference-shortcut" title="Keyboard shortcut">${shortcutKeys()}</span></div></div><div class="reference-actions">${pin(`${target}<span>Add Pin</span>`,"cta reference-pin pinpoint-action pinpoint-pin","Add Pin")}${send(null,`${icon("arrow")}<span>${sendName}</span>`,"cta reference-send pinpoint-action pinpoint-send")}</div>`;
   const shortcutLabel = () => /\+/.test(context.shortcut) ? context.shortcut.split("+").map(part => part.trim()).join(" + ") : Array.from(context.shortcut).join(" + ");
-  const shortcutKeys = () => `<i class="shortcut-icon" aria-hidden="true"></i><span class="design-sr">Shortcut: </span><span>${escapeHTML(shortcutLabel())}</span>`;
+  const shortcutKeys = () => `<span class="design-sr">Shortcut: </span><span>${escapeHTML(shortcutLabel())}</span>`;
   const shortcutLine = cls => `<p class="${cls}" title="Keyboard shortcut">${shortcutKeys()}</p>`;
   const countBody = () => `<strong class="${context.mode === "ready" && context.count > 99 ? "is-capped" : ""}">${pad()}</strong><span>in Queue</span>`;
   const actions = cls => `${pin(`${target}<span>Add Pin</span>`,`cta reference-pin ${cls}-pin pinpoint-action pinpoint-pin`,"Add Pin")}${send(null,`${icon("arrow")}<span>Send Queue</span>`,`cta reference-send ${cls}-send pinpoint-action pinpoint-send`)}`;
   const tally = () => `<header class="reference-header">${logo()}${gear()}</header><div class="tally-summary">${queue(null,countBody(),"reference-count tally-count")}${live()}</div><div class="tally-actions">${actions("tally")}</div>${shortcutLine("tally-shortcut")}`;
   const layouts = {
-    "vector-a": compact,
     "relay-a": compact,
     "tally-a": tally,
   };

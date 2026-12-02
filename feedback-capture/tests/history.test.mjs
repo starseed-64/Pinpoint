@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
-import {mkdtemp,mkdir,readFile,rm,writeFile,symlink} from "node:fs/promises";
+import {mkdtemp,mkdir,readFile,readdir,rm,writeFile,symlink} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -13,7 +13,7 @@ process.env.FEEDBACK_PROJECT_ROOT=root;
 const {POST:save,DELETE:remove,GET:queue}=await import("../src/pages/api/feedback.ts");
 const {PUT:screenshot}=await import("../src/pages/api/screenshot.ts");
 const {POST:historyAction}=await import("../src/pages/api/history.ts");
-const {submitBatch,listHistory,beginFix,completeFix,requestRollback,markReverted,inspectBatch,historyScreenshot}=await import("../src/lib/history.ts");
+const {submitBatch,listHistory,clearHistory,beginFix,completeFix,requestRollback,markReverted,inspectBatch,historyScreenshot}=await import("../src/lib/history.ts");
 const {screenshotSelection,withScreenshotSelection}=await import("../src/lib/screenshot.ts");
 after(()=>rm(root,{recursive:true,force:true}));
 beforeEach(async()=>{
@@ -46,6 +46,26 @@ test("submitted batches deduplicate retries, preserve feedback and screenshots, 
   assert.equal((await listHistory()).length,1);
   assert((await inspectBatch(batch.id)).fixes[0].content.includes("breathing room"));
   assert.deepEqual(screenshotSelection(await historyScreenshot(batch.id,name)),selection);
+});
+
+test("clearing History needs an explicit confirmation, removes every batch and leaves the Queue and project files alone",async()=>{
+  const name=await fix("Tighten the header.");
+  await writeFile(join(root,"src","keep.txt"),"keep");
+  const batch=await submitBatch();
+  await beginFix(batch.id,name,["src/keep.txt"]);
+  assert.equal((await historyAction({request:request("/api/history",{action:"clear"})})).status,400,"no confirmation, no deletion");
+  assert.equal((await historyAction({request:request("/api/history",{action:"clear",confirm:"yes"})})).status,400,"only an explicit true counts");
+  assert.equal((await listHistory()).length,1);
+  const forged=new Request("http://127.0.0.1/api/history",{method:"POST",headers:{"Content-Type":"application/json",host:"127.0.0.1",origin:"https://evil.example"},body:JSON.stringify({action:"clear",confirm:true})});
+  assert.equal((await historyAction({request:forged})).status,403,"other websites cannot erase History");
+  const response=await historyAction({request:request("/api/history",{action:"clear",confirm:true})});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{removed:1});
+  assert.deepEqual(await listHistory(),[]);
+  assert.deepEqual(await readdir(join(root,"TouchUp",".pinpoint-history")),[],"no snapshots, receipts or index remain");
+  assert.equal(await readFile(join(root,"src","keep.txt"),"utf8"),"keep");
+  assert.equal((await (await queue({request:new Request("http://127.0.0.1/api/feedback")})).json()).items.length,1,"the Queue still has its fix");
+  assert.deepEqual(await clearHistory(),{removed:0},"clearing an empty History is harmless");
 });
 
 test("per-fix before/after receipts preserve dirty source states and a single rollback leaves the rest applied",async()=>{

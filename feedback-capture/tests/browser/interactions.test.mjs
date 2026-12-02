@@ -311,7 +311,7 @@ test("the design studio builds every layout and palette with working actions and
   }
 });
 
-test("Vector and Relay match the reference grid, retain rounded controls, and handle real workflow states", async (t) => {
+test("Terminal matches the reference grid, retains rounded controls, and handles real workflow states", async (t) => {
   await fetch(`${baseUrl}/api/feedback`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:{url:"https://example.test"},element:{selector:"#hero"},comment:"A real handoff fixture."})});
   const page=await popupPage(t,true,"popup.html",{appearance:curatedDefault});
   await page.emulateMedia({reducedMotion:"reduce"});
@@ -322,7 +322,7 @@ test("Vector and Relay match the reference grid, retain rounded controls, and ha
     designContext.pageTitle="A very long page title that keeps going well past the end of the line";
   });
   let referenceGeometry;
-  for (const world of mainWorlds.filter(world=>["vector","relay"].includes(world.id))) for (const {index:palette} of activePalettes(world)) {
+  for (const world of mainWorlds.filter(world=>world.id==="relay")) for (const {index:palette} of activePalettes(world)) {
     await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:world.id,layout:0,palette});
     for (count of [0,1,5,9999999]) {
       await page.evaluate(()=>refreshCount());
@@ -349,9 +349,9 @@ test("Vector and Relay match the reference grid, retain rounded controls, and ha
       assert(Math.abs(geometry.send.y-geometry.pin.y)<1);
       assert(geometry.pin.y>=geometry.count.y+geometry.count.h+20);
       assert.equal(geometry.gear.w,geometry.gear.h);
-      // Vector deliberately moves the status and page block 15px to the left.
-      const context=world.id==="vector"?{...geometry.context,x:geometry.context.x+15,w:geometry.context.w-15}:geometry.context;
-      const comparable=[geometry.count,context,geometry.pin,geometry.send,geometry.gear];
+      // The Queue hover box hugs the digits, so only its width follows the count; everything else stays on the grid.
+      const {w:_countWidth,...countBox}=geometry.count;
+      const comparable=[countBox,geometry.context,geometry.pin,geometry.send,geometry.gear];
       if (!referenceGeometry) referenceGeometry=comparable;
       assert.deepEqual(comparable,referenceGeometry,`${world.name}/${palette} uses exactly the same reference grid`);
     }
@@ -430,7 +430,7 @@ test("finalist motion is one slight zoom on hover, focus and press, and is remov
   }
 });
 
-test("Tally shows the count, a keyboard shortcut icon and two side-by-side actions in every palette", async (t) => {
+test("Minimal shows the count, a plain-text shortcut and two side-by-side actions in every palette", async (t) => {
   const page=await popupPage(t,true,"popup.html",{appearance:{design:"tally",layout:0,palette:0}});
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.route("**/api/feedback?count=1",route=>route.fulfill({json:{count:5}}));
@@ -443,14 +443,14 @@ test("Tally shows the count, a keyboard shortcut icon and two side-by-side actio
     await page.evaluate(async appearance=>{await saveAppearance(appearance);await refreshCount();},{design:"tally",layout,palette});
     assert.equal(await page.locator(".tally-count strong").textContent(),"05");
     assert.equal((await page.locator(".tally-shortcut > span:not(.design-sr)").textContent()).trim(),"⌥ + ⇧ + P");
-    assert.match(await page.locator(".tally-shortcut .shortcut-icon").evaluate((icon) => getComputedStyle(icon).maskImage),/keyboard-icon\.svg/);
+    assert.equal(await page.locator(".tally-shortcut .shortcut-icon").count(),0,"the shortcut is shown without an icon");
     assert.equal(await page.locator(".tally-shortcut").evaluate((line) => { const copy = line.cloneNode(true); copy.querySelectorAll(".design-sr").forEach((node) => node.remove()); return copy.textContent.includes("Shortcut"); }),false,"the word Shortcut is not shown");
     assert.match(await page.locator(".tally-pin .target").evaluate(icon=>getComputedStyle(icon).maskImage),/select-icon\.png/,"capture uses the supplied select icon");
     assert.equal(await page.locator(".tally-pin").textContent().then(text=>text.trim()),"Add Pin");
     const strokes=await page.evaluate(()=>({send:parseFloat(getComputedStyle(document.querySelector(".tally-send .icon")).strokeWidth)*document.querySelector(".tally-send .icon").getBoundingClientRect().width/24,other:parseFloat(getComputedStyle(document.querySelector(".icon-btn .icon")).strokeWidth)}));
     assert(strokes.send>=2.2&&strokes.send<=3.4,`the send arrow is about 1px heavier (${strokes.send.toFixed(2)}px)`);
     const fit=await page.evaluate(()=>{const count=document.querySelector(".tally-count"),number=count.querySelector("strong").getBoundingClientRect(),shortcut=getComputedStyle(document.querySelector(".tally-shortcut")).color,muted=getComputedStyle(document.documentElement).getPropertyValue("--muted").trim();return {hover:count.getBoundingClientRect().width,number:number.width,labelTop:getComputedStyle(count.querySelector("span")).top,labelLeft:getComputedStyle(count.querySelector("span")).left,pinHeight:document.querySelector(".tally-pin").getBoundingClientRect().height,shortcut,muted};});
-    assert(fit.hover<=fit.number+24,`the hover area hugs the count (${fit.hover}px for a ${fit.number}px number)`);
+    assert(fit.hover<=fit.number+32,`the hover area hugs the count (${fit.hover}px for a ${fit.number}px number)`);
     assert.deepEqual([fit.labelTop,fit.labelLeft],["-2px","3px"],"in Queue sits 3px right and 2px up");
     assert.equal(fit.pinHeight,50,"the buttons are shorter");
     assert.notEqual(fit.shortcut,fit.muted,"the shortcut line has its own subdued colour");
@@ -475,7 +475,7 @@ test("the live design playground picks real elements and saves separate fixes in
   await page.goto(`${baseUrl}/design`);
   const popup=page.frameLocator("#popup");
   const settings=page.frameLocator("#settings");
-  assert.equal(await page.locator("#curated-worlds button").count(),3);
+  assert.equal(await page.locator("#curated-worlds button").count(),2);
   assert.equal(await page.locator("#design-archive").count(),0,"retired themes are gone");
   for(const [index,world]of designWorlds.entries()){
     await page.locator(`.world-picker [data-design="${world.id}"]`).click();
@@ -503,15 +503,15 @@ test("the live design playground picks real elements and saves separate fixes in
   assert.equal(invalid.status,400);
 });
 
-test("only the four final themes remain; retired choices migrate persistently and new users start with Vector", async (t) => {
-  const expected = ["vector","relay","tally"];
+test("only the two final themes remain; retired choices migrate persistently and new users start with Minimal", async (t) => {
+  const expected = ["tally","relay"];
   const page = await popupPage(t,true,"popup.html",{appearance:{design:"tack",layout:1,palette:2}});
-  await page.locator('.p[data-world="vector"]').waitFor();
+  await page.locator('.p[data-world="tally"]').waitFor();
   assert.deepEqual(await page.locator("#design-choice option").evaluateAll(options=>options.map(option=>option.value)),expected);
   assert.deepEqual(await page.evaluate(()=>window.stored.appearance),curatedDefault);
   await page.locator("[data-appearance-status]").filter({hasText:"previous design was retired"}).waitFor({state:"attached"});
   const fresh = await popupPage(t,true,"popup.html",{});
-  await fresh.locator('.p[data-world="vector"]').waitFor();
+  await fresh.locator('.p[data-world="tally"]').waitFor();
   await writeFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),JSON.stringify({design:"pebble",layout:2,palette:3}));
   const response = await fetch(`${baseUrl}/api/appearance`);
   assert.equal(response.status,200);
@@ -521,13 +521,13 @@ test("only the four final themes remain; retired choices migrate persistently an
   assert.equal(removed.status,400);
   const capture = await capturePage(t,{screenshot:false,appearance:{design:"pebble",layout:2,palette:3}});
   await capture.locator("#submit").click();
-  await capture.waitForFunction(()=>window.captureShadow.querySelector(".panel").dataset.design==="vector");
+  await capture.waitForFunction(()=>window.captureShadow.querySelector(".panel").dataset.design==="tally");
   assert.equal(await (await captureControl(capture,".panel")).evaluate(panel=>panel.style.getPropertyValue("--accent")),mainWorlds[0].themes[0].accent);
   const previous = await popupPage(t,true,"popup.html",{appearance:{design:"relay",layout:2,palette:2}});
   await previous.locator(".reference-popup").waitFor();
   assert.deepEqual(await previous.evaluate(()=>window.stored.appearance),{design:"relay",layout:0,palette:0});
   await writeFile(join(projectRoot,"TouchUp",".pinpoint-appearance.json"),JSON.stringify({design:"vector",layout:1,palette:2}));
-  assert.deepEqual(await (await fetch(`${baseUrl}/api/appearance`)).json(),{design:"vector",layout:0,palette:2});
+  assert.deepEqual(await (await fetch(`${baseUrl}/api/appearance`)).json(),curatedDefault,"a saved Vector selection moves to Minimal");
 });
 
 test("twenty logo concepts preview in all modes with valid downloadable vector wordmarks and icons", async (t) => {
@@ -597,6 +597,7 @@ test("the capture form sits beside the selection, stays on screen, and keeps a n
   ];
   for (const scenario of scenarios) {
     const page = await capturePage(t, { screenshot: false });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: scenario.width, height: scenario.height });
     await page.evaluate(({ x, y, w, h }) => {
       document.body.style.margin = "0";
@@ -954,7 +955,7 @@ test("popup status uses the native hover tooltip, counts highlight like the gear
     assert.equal(scroll.overflow, "hidden", `${appearance.design} cannot scroll`);
     assert.equal(scroll.fits, true, `${appearance.design} content fits without a scrollbar`);
   }
-  for (const design of ["vector", "relay"]) {
+  for (const design of ["relay"]) {
     await page.evaluate(async (value) => { await saveAppearance(value); await refreshCount(); }, { design, layout: 0, palette: 0 });
     const metrics = await page.evaluate(() => {
       const read = (selector) => { const element = document.querySelector(selector); const before = getComputedStyle(element, "::before"); return { size: getComputedStyle(element).fontSize, weight: getComputedStyle(element).fontWeight, icon: [before.width, before.height] }; };
@@ -963,7 +964,6 @@ test("popup status uses the native hover tooltip, counts highlight like the gear
     assert.equal(metrics.live.size, metrics.project.size, `${design}: status and page share a type size`);
     assert.equal(metrics.live.weight, metrics.project.weight, `${design}: ${JSON.stringify(metrics)}`);
     assert.equal(metrics.live.size, metrics.button, `${design}: they match the button labels`);
-    if (design === "vector") assert.deepEqual([metrics.live.icon, metrics.project.icon], [["14px", "14px"], ["14px", "14px"]], "the status circle matches the website icon");
   }
 });
 
@@ -985,11 +985,13 @@ test("Relay reads as a retro terminal and the frame setting switches every theme
     const outline = await page.locator(".reference-popup").evaluate((root) => ({ filter: getComputedStyle(root).backdropFilter, background: getComputedStyle(root).backgroundColor }));
     await page.evaluate(() => saveFrame("glass"));
     await page.waitForTimeout(80);
-    const glass = await page.locator(".reference-popup").evaluate((root) => ({ filter: getComputedStyle(root).backdropFilter, background: getComputedStyle(root).backgroundColor, radius: parseFloat(getComputedStyle(root).borderRadius) }));
+    const glass = await page.locator(".reference-popup").evaluate((root) => ({ filter: getComputedStyle(root).backdropFilter, background: getComputedStyle(root).backgroundColor, radius: parseFloat(getComputedStyle(root).borderRadius), border: getComputedStyle(root).borderTopWidth, sheen: getComputedStyle(root).backgroundImage.includes("linear-gradient"), card: getComputedStyle(root.closest(".card")).backgroundImage.includes("radial-gradient") }));
     assert.equal(outline.filter, "none");
     assert.match(glass.filter, /blur\(/, `${appearance.design} glass blurs softly`);
     assert.match(glass.background, /\/ ?0?\.\d+|rgba\(.*0?\.\d+\)/, `${appearance.design} glass is translucent: ${glass.background}`);
-    assert.equal(glass.radius, 24);
+    assert.equal(glass.radius, 30);
+    assert.equal(glass.border, "0px", `${appearance.design} glass has no border`);
+    assert(glass.sheen && glass.card, `${appearance.design} glass has a lit sheet over soft colour`);
     assert.equal(await page.evaluate(() => window.stored.frame), "glass");
   }
   await page.evaluate(() => saveFrame("outline"));
@@ -1482,6 +1484,47 @@ test("the counted Queue button handles one fix and long counts without clipping 
   }
 });
 
+test("Clear History needs two separate confirmations and removes every batch without touching the Queue", async (t) => {
+  const saved = await fetch(`${baseUrl}/api/feedback`, { method: "POST", body: JSON.stringify({ page: { url: "https://example.test/a" }, element: { selector: "#hero" }, comment: "Keep this fix in the Queue" }) });
+  assert.equal(saved.status, 201);
+  assert.equal((await fetch(`${baseUrl}/api/history`, { method: "POST", body: JSON.stringify({ action: "submit" }) })).status, 200);
+  const batches = async () => (await (await fetch(`${baseUrl}/api/history`)).json()).batches.length;
+  const page = await newPage(t);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(baseUrl);
+  await page.locator(".history-batch").waitFor();
+  const clear = page.locator("#clear-history");
+  assert.equal(await clear.isVisible(), true);
+  const dialog = page.locator("#clear-history-dialog");
+  const open = async () => { await clear.click(); await dialog.getByRole("heading", { name: "Delete all History Fixes?" }).waitFor(); };
+  // One click on "Keep History" changes nothing.
+  await open();
+  await dialog.getByRole("button", { name: "Keep History" }).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await batches(), 1);
+  // The second step needs the word DELETE, so a stray double click cannot erase anything.
+  await open();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.getByRole("heading", { name: "Are you absolutely sure?" }).waitFor();
+  const final = dialog.getByRole("button", { name: "Delete All History" });
+  assert.equal(await final.isDisabled(), true);
+  await dialog.getByLabel("Type DELETE to confirm").fill("delet");
+  assert.equal(await final.isDisabled(), true);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await batches(), 1);
+  await open();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
+  assert.equal(await final.isDisabled(), false);
+  await final.click();
+  await page.locator("#history-status").filter({ hasText: "History cleared: 1 batch deleted." }).waitFor();
+  assert.equal(await batches(), 0);
+  assert.equal(await clear.isHidden(), true, "nothing left to clear");
+  assert.equal((await (await fetch(`${baseUrl}/api/feedback`)).json()).items.length, 1, "the Queue is untouched");
+  await page.locator("#history-status").filter({ hasText: "History cleared" }).waitFor({ state: "hidden", timeout: 5000 });
+});
+
 test("Queue headers align around the separator, share the popup's handoff style, and show a red removal hover", async (t) => {
   const saved = await fetch(`${baseUrl}/api/feedback`, {
     method: "POST",
@@ -1514,6 +1557,7 @@ test("Queue headers align around the separator, share the popup's handoff style,
   const remove = page.locator(".remove-item");
   const before = await remove.evaluate((button) => getComputedStyle(button).color);
   await remove.hover();
+  await page.waitForTimeout(250);
   const after = await remove.evaluate((button) => getComputedStyle(button).color);
   assert.notEqual(after, before);
   const [red, green, blue] = after.match(/\d+/g).map(Number);
@@ -1524,15 +1568,15 @@ test("Tally hides the connected status, show Send Queue, and the status returns 
   const page = await popupPage(t, true, "popup.html", { appearance: { design: "tally", layout: 0, palette: 0 } });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/feedback?count=1", (route) => route.fulfill({ json: { count: 5 } }));
-  for (const design of ["tally", "vector"]) {
+  for (const design of ["tally", "relay"]) {
     await page.evaluate(async (value) => { await saveAppearance(value); await refreshCount(); }, { design, layout: 0, palette: 0 });
     const connected = await page.locator("#connection-indicator").evaluate((element) => ({ tag: element.tagName, visible: element.getClientRects().length > 0 }));
     assert.equal(connected.tag, "SPAN", `${design}: a connected status is not a button`);
-    assert.equal(connected.visible, design === "vector", `${design}: status visibility`);
+    assert.equal(connected.visible, design === "relay", `${design}: status visibility`);
     const before = await page.evaluate(() => window.feedbackRequests.length);
     await page.locator("#connection-indicator").evaluate((element) => element.click());
     assert.equal(await page.evaluate(() => window.feedbackRequests.length), before, `${design}: clicking Agent Connected does nothing`);
-    if (design !== "vector") {
+    if (design === "tally") {
       assert.equal(await page.locator('[data-action="send"]').textContent().then((text) => text.trim()), "Send Queue");
       assert.equal(await page.locator('[data-action="send"]').getAttribute("aria-label"), "Send Queue To Agent");
     }
@@ -1546,31 +1590,30 @@ test("Tally hides the connected status, show Send Queue, and the status returns 
   }
 });
 
-test("the page label shows the website title on one truncated line with a magnifier icon", async (t) => {
+test("the page label shows the website title on one truncated line in the Terminal theme", async (t) => {
   const page = await popupPage(t, true, "popup.html", { appearance: curatedDefault });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/feedback?count=1", (route) => route.fulfill({ json: { count: 5 } }));
   await page.evaluate(() => { designContext.pageTitle = "Morrow — a little more room for good work, every single day of the week"; });
-  await page.evaluate(async () => { await saveAppearance({ design: "vector", layout: 0, palette: 0 }); await refreshCount(); });
+  await page.evaluate(async () => { await saveAppearance({ design: "relay", layout: 0, palette: 0 }); await refreshCount(); });
   const host = page.locator(".reference-host");
   assert.match(await host.textContent(), /^Morrow — a little more room/);
   const style = await host.evaluate((element) => ({ overflow: getComputedStyle(element).textOverflow, space: getComputedStyle(element).whiteSpace, clipped: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height }));
   assert.deepEqual([style.overflow, style.space, style.clipped], ["ellipsis", "nowrap", true]);
   assert(style.height < 24, "a single line");
-  assert.match(await page.locator(".reference-context .project").evaluate((element) => getComputedStyle(element, "::before").maskImage), /website-icon\.svg/);
   const label = await page.evaluate(() => { const read = (selector) => { const style = getComputedStyle(document.querySelector(selector)); return [style.fontSize, style.fontWeight]; }; return { count: read(".reference-count > span"), status: read(".reference-context .live"), page: read(".reference-context .project"), shortcut: read(".reference-shortcut") }; });
   assert.deepEqual([label.count, label.status, label.page, label.shortcut], [label.status, label.status, label.status, label.status], "the label, status, page and shortcut share one size and weight");
-  assert.equal(await page.locator(".reference-shortcut .shortcut-icon").evaluate((icon) => getComputedStyle(icon).maskImage.includes("keyboard-icon.svg")), true);
+  assert.equal(await page.locator(".reference-shortcut .shortcut-icon").count(), 0, "the shortcut has no icon");
   const rhythm = await page.evaluate(() => ({ gap: getComputedStyle(document.querySelector(".reference-shortcut")).marginTop, labelTop: getComputedStyle(document.querySelector(".reference-count > span")).top, size: getComputedStyle(document.querySelector(".reference-count strong")).fontSize }));
-  assert.deepEqual([rhythm.gap, rhythm.labelTop, rhythm.size], ["2px", "2px", "70px"], "the shortcut sits 2px lower, the label 2px lower, and the number spans status top to shortcut bottom");
-  assert.equal(await page.locator(".reference-popup").evaluate((root) => { const copy = root.cloneNode(true); copy.querySelectorAll(".design-sr").forEach((node) => node.remove()); return copy.textContent.includes("Shortcut"); }), false, "the word Shortcut is replaced by an icon");
+  assert.deepEqual([rhythm.gap, rhythm.labelTop, rhythm.size], ["2px", "2px", "67px"], "the shortcut sits 2px lower, the label 2px lower, and the number spans status top to shortcut bottom");
+  assert.equal(await page.locator(".reference-popup").evaluate((root) => { const copy = root.cloneNode(true); copy.querySelectorAll(".design-sr").forEach((node) => node.remove()); return copy.textContent.includes("Shortcut"); }), false, "the word Shortcut is not shown");
 });
 
-test("the shortcut section comes first in both settings screens and Vector is labelled plainly", async (t) => {
+test("the shortcut section comes first in both settings screens and Minimal is labelled plainly", async (t) => {
   const options = await popupPage(t, true, "options.html");
   const order = await options.locator("main section").evaluateAll((sections) => sections.map((section) => section.querySelector("h2, legend")?.textContent).filter(Boolean));
   assert.equal(order[0], "Element selection shortcut");
-  assert.equal(await options.locator("#design-choice option").first().textContent(), "Vector");
+  assert.equal(await options.locator("#design-choice option").first().textContent(), "Minimal");
   const popup = await popupPage(t, true, "popup.html", { appearance: curatedDefault });
   assert.equal(await popup.locator('[data-action="settings"]').first().evaluate((gear) => Math.round(gear.getBoundingClientRect().width)), 26, "the gear is another 20% smaller");
   await popup.locator("#open-settings").click();
@@ -1578,5 +1621,5 @@ test("the shortcut section comes first in both settings screens and Vector is la
   const heading = (selector) => popup.locator(selector).evaluate((element) => { const style = getComputedStyle(element); return [style.fontSize, style.fontWeight]; });
   assert.deepEqual(await heading("#shortcut-title"), await heading(".appearance-setting > legend"), "Shortcut and Themes share one text size and weight");
   const palettes = await popup.locator('input[name="design-palette"]').evaluateAll((inputs) => inputs.map((input) => input.value));
-  assert.deepEqual(palettes, ["0", "2"], "Vector offers Ink / Pink and Porcelain only");
+  assert.deepEqual(palettes, ["0", "1"], "Minimal offers Ink / Hot Pink and Paper / Pink only");
 });

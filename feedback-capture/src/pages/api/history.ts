@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { listHistory, submitBatch, requestRollback, historyScreenshot, isBatchId, HistoryError } from "../../lib/history.ts";
+import { listHistory, submitBatch, requestRollback, clearHistory, historyScreenshot, isBatchId, HistoryError } from "../../lib/history.ts";
 import { isNoteFilename } from "../../lib/inbox.ts";
 import { isTrustedRequest } from "../../lib/agent.ts";
 
@@ -37,6 +37,10 @@ export const POST:APIRoute=async({request})=>{
       const name="name" in payload?payload.name:undefined;
       if(name!==undefined&&(typeof name!=="string"||!isNoteFilename(name)))return Response.json({error:"Invalid history fix."},{status:400,headers});
       return Response.json(await requestRollback(payload.batchId,name),{headers});
+    }
+    if(payload.action==="clear") {
+      if(!("confirm" in payload)||payload.confirm!==true)return Response.json({error:"Confirm before deleting all history."},{status:400,headers});
+      return Response.json(await clearHistory(),{headers});
     }
     return Response.json({error:"Unknown history action."},{status:400,headers});
   } catch(error) {return failure(error);}

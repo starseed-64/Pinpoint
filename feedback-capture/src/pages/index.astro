@@ -48,7 +48,7 @@ const theme = await readTheme();
         <div class="feedback-list" id="feedback-list" aria-live="polite"></div>
       </section>
       <section id="history-fixes" class="history-section" aria-labelledby="history-title">
-        <div class="history-section-heading"><div><p class="section-eyebrow">KEEP THE CONTEXT</p><h2 id="history-title" tabindex="-1">History Fixes <span id="history-count">0</span></h2></div></div>
+        <div class="history-section-heading"><div><p class="section-eyebrow">KEEP THE CONTEXT</p><h2 id="history-title" tabindex="-1">History Fixes <span id="history-count">0</span></h2></div><button class="button pinpoint-action pinpoint-secondary clear-history" id="clear-history" type="button" hidden>Clear History</button></div>
         <p class="history-guidance">Submitted batches stay here even after their Queue files are removed. Rollback copies a targeted request for your coding agent; it never silently rewrites your project. Applied fixes need recorded before/after changes.</p>
         <p id="history-status" role="status" aria-live="polite"></p>
         <div id="history-list"><p>Loading fix history…</p></div>
@@ -96,6 +96,7 @@ const theme = await readTheme();
   type FeedbackItem = { name: string; content: string; screenshot?: boolean; selection?:ScreenshotSelection };
   let items: FeedbackItem[] = [];
   let handoffCopied = false;
+  const seen = new Set<string>();
   const categories = JSON.parse(document.getElementById("category-data")?.textContent ?? "[]") as { name: string; summary: string }[];
   let editing: { name: string; draft: string; type: string; originalType: string } | undefined;
   let loading: Promise<void> | undefined;
@@ -152,6 +153,11 @@ const theme = await readTheme();
     for (const [index, item] of items.entries()) {
       const card = document.createElement("article");
       card.className = "card feedback-item";
+      if (!seen.has(item.name)) {
+        seen.add(item.name);
+        card.dataset.enter = "";
+        card.style.setProperty("--i", String(Math.min(index, 8)));
+      }
       const heading = document.createElement("div");
       heading.className = "item-heading";
       const label = document.createElement("strong");
@@ -172,6 +178,10 @@ const theme = await readTheme();
         try {
           const response = await fetch(`/api/feedback?name=${encodeURIComponent(item.name)}`, { method: "DELETE" });
           if (!response.ok) throw new Error("Could not remove the fix. Refresh Queue and try again.");
+          seen.delete(item.name);
+          if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            await card.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(28px) scale(.95)" }], { duration: 170, easing: "cubic-bezier(.5,0,.9,.4)", fill: "forwards" }).finished.catch(() => undefined);
+          }
           await reload();
           flashStatus("Fix removed.");
         } catch (error) {
@@ -329,7 +339,7 @@ const theme = await readTheme();
     const world = getWorld(appearance);
     document.documentElement.dataset.design=appearance.design;
     document.documentElement.dataset.layout=String(appearance.layout);
-    document.documentElement.style.setProperty("--pinpoint-control-radius",appearance.design==="relay"?"8px":"11px");
+    document.documentElement.style.setProperty("--pinpoint-control-radius",appearance.design==="relay"?"8px":appearance.design==="tally"?"14px":"11px");
     const light = world ? world.themes[appearance.palette].scheme === "light" : document.documentElement.dataset.theme === "light";
     document.documentElement.style.colorScheme = light ? "light" : "dark";
     const source = light ? brandLogo?.dataset.lightSrc : brandLogo?.dataset.darkSrc;
@@ -456,7 +466,7 @@ const theme = await readTheme();
   }
   button { font: inherit; }
   .card { padding: 2rem; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-fill); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); color: var(--text); }
-  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0.75rem 1.5rem; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 13px; font-weight: 600; text-shadow: inherit; cursor: pointer; transition: background-color 150ms ease; }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0.75rem 1.5rem; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 13px; font-weight: 600; text-shadow: inherit; cursor: pointer; }
   .button:not(:disabled):hover { background: var(--button-fill-hover); }
   .button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   .button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -563,7 +573,7 @@ const theme = await readTheme();
   #history-link { min-width:94px; text-decoration:none; }
   .header-actions { flex-wrap:wrap; }
   .item-number { border-radius:7px; font-size:12px; padding:4px 8px; }
-  .history-section { padding-top:32px; border-top:1px solid var(--glass-border); scroll-margin-top:24px; }
+  .history-section { padding-top:33px; scroll-margin-top:24px; }
   .history-section-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
   .section-eyebrow { margin:0 0 9px; color:var(--muted); font:10px var(--font-mono); letter-spacing:.06em; }
   #history-title { margin:0; font-size:28px; font-weight:500; letter-spacing:-.04em; }
@@ -585,10 +595,14 @@ const theme = await readTheme();
   .history-fix-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
   .history-fix-heading code { min-width:0; overflow-wrap:anywhere; color:var(--muted); font:10px/1.5 var(--font-mono); }
   .history-state { display:inline-block; padding:4px 7px; border:1px solid var(--glass-border); border-radius:6px; color:var(--muted); font-size:10px; }
+  .clear-history[hidden] { display:none; }
+  .clear-history:not(:disabled):hover, .clear-history:focus-visible { color:var(--danger-text); background:var(--danger-fill); }
+  .confirm-dialog input.confirm-word { display:block; width:100%; min-height:44px; margin:0 0 20px; padding:0 12px; color:var(--text); background:var(--field-bg); border:1px solid var(--field-border); border-radius:var(--radius); font:600 14px var(--font-mono); letter-spacing:.08em; text-shadow:none; }
   .history-state[data-state="applied"] { color:var(--fix-text); }
   .history-fix>p { margin:14px 0; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text); font-size:13px; line-height:1.65; }
   .history-fix .fix-shot-wrap { padding:14px 0 0; }
   :root[data-design="relay"][data-theme] { --font-sans:ui-monospace,"SFMono-Regular",Menlo,Monaco,Consolas,monospace; --font-mono:var(--font-sans); }
+  html[data-design="tally"] .button.pinpoint-action { min-height:50px; font-size:13px; }
   html[data-design="relay"] .pinpoint-action { text-transform:uppercase; font-weight:700; letter-spacing:-.025em; font-size:11px; }
   html[data-design="relay"] .masthead { box-shadow:inset 0 0 0 3px var(--page-color); }
   @media(max-width:620px) {
@@ -604,7 +618,23 @@ const theme = await readTheme();
     .confirm-actions .button { flex:1; min-width:0; }
   }
   @media(prefers-reduced-motion:no-preference) {
-    .history-batch>summary:hover .history-heading { transform:scale(1.03); }
-    .history-heading { transform-origin:left center; transition:transform 160ms ease; }
+    :root { --ease-snap:cubic-bezier(.2,.9,.25,1); --ease-spring:cubic-bezier(.34,1.56,.64,1); --ease-out:cubic-bezier(.16,1,.3,1); }
+    .button { transition:transform 150ms var(--ease-spring),background-color 110ms var(--ease-snap),border-color 110ms var(--ease-snap),color 110ms var(--ease-snap),box-shadow 160ms var(--ease-snap); }
+    .button:not(:disabled):is(:hover,:focus-visible) { transform:scale(1.04); }
+    .button:not(:disabled):active { transform:scale(.95); transition-duration:70ms; }
+    .history-batch>summary:hover .history-heading { transform:scale(1.04); }
+    .history-heading { transform-origin:left center; transition:transform 180ms var(--ease-spring); }
+    .feedback-item[data-enter] { animation:item-in 300ms var(--ease-out) both; animation-delay:calc(var(--i,0)*45ms); }
+    @keyframes item-in { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+    .history-batch { transition:box-shadow 160ms var(--ease-snap); }
+    .confirm-dialog[open] { animation:dialog-in 220ms var(--ease-spring) both; }
+    .confirm-dialog[open]::backdrop { animation:backdrop-in 180ms var(--ease-snap) both; }
+    @keyframes dialog-in { from { opacity:0; transform:translateY(10px) scale(.94); } to { opacity:1; transform:none; } }
+    @keyframes backdrop-in { from { opacity:0; } to { opacity:1; } }
+    #queue-status:not(:empty), #history-status:not(:empty) { animation:status-in 200ms var(--ease-spring) both; }
+    @keyframes status-in { from { opacity:0; transform:translateY(-6px) scale(.98); } to { opacity:1; transform:none; } }
+    .edit-form { animation:item-in 220ms var(--ease-out) both; }
+    .empty-state { animation:item-in 300ms var(--ease-out) both; }
+    .fix-shot-frame { transition:transform 200ms var(--ease-spring); }
   }
 </style>

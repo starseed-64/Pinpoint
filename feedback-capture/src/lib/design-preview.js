@@ -3,7 +3,7 @@
   const key = "pinpoint-live-playground-settings";
   const listeners = new Set();
   const messageListeners = new Set();
-  const defaults = { appearance:{design:"vector",layout:0,palette:0}, screenshot:false };
+  const defaults = { appearance:{design:"tally",layout:0,palette:0}, screenshot:false };
   const manifest = JSON.parse(document.getElementById("preview-manifest").textContent);
   const read = () => {
     const stored = JSON.parse(localStorage.getItem(key) || "{}");

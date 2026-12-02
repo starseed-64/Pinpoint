@@ -27,10 +27,54 @@ async function confirmRollback(label:string) {
   } finally {dialog.remove();}
 }
 
+/** Two separate steps, so one stray click can never erase the History. */
+async function confirmClearHistory(count:number) {
+  const dialog=document.createElement("dialog");
+  dialog.id="clear-history-dialog";dialog.className="card confirm-dialog";
+  dialog.setAttribute("aria-labelledby","clear-history-title");
+  dialog.setAttribute("aria-describedby","clear-history-details");
+  const content=document.createElement("div");content.className="confirm-content";
+  const title=document.createElement("h2");title.id="clear-history-title";
+  const text=document.createElement("p");text.id="clear-history-details";
+  const input=document.createElement("input");input.type="text";input.className="confirm-word";input.autocomplete="off";input.spellcheck=false;
+  input.setAttribute("aria-label","Type DELETE to confirm");input.placeholder="DELETE";input.hidden=true;
+  const actions=document.createElement("div");actions.className="confirm-actions";
+  const cancel=document.createElement("button");cancel.type="button";cancel.className="button pinpoint-action pinpoint-secondary";
+  const next=document.createElement("button");next.type="button";next.className="button pinpoint-action delete-fixes";
+  actions.append(cancel,next);content.append(title,text,input,actions);dialog.append(content);document.body.append(dialog);
+  const noun=count===1?"batch":"batches";
+  let step=1;
+  const show=()=>{
+    if(step===1) {
+      title.textContent="Delete all History Fixes?";
+      text.textContent=`This permanently deletes ${count} saved ${noun}, with their snapshots, screenshots and change receipts. Applied fixes can no longer be rolled back. Your current Queue and your project files are not touched.`;
+      cancel.textContent="Keep History";next.textContent="Continue";next.disabled=false;input.hidden=true;
+    } else {
+      title.textContent="Are you absolutely sure?";
+      text.textContent="This cannot be undone. Type DELETE to erase the whole History.";
+      cancel.textContent="Cancel";next.textContent="Delete All History";next.disabled=true;input.hidden=false;input.value="";input.focus();
+    }
+  };
+  input.addEventListener("input",()=>{next.disabled=input.value.trim()!=="DELETE";});
+  input.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();if(!next.disabled)next.click();}});
+  cancel.addEventListener("click",()=>dialog.close("cancel"));
+  next.addEventListener("click",()=>{
+    if(step===1){step=2;show();return;}
+    dialog.close("confirm");
+  });
+  try {
+    const closed=new Promise<boolean>(resolve=>dialog.addEventListener("close",()=>resolve(dialog.returnValue==="confirm"),{once:true}));
+    show();dialog.showModal();next.focus();
+    return await closed;
+  } finally {dialog.remove();}
+}
+
 export function historyUI() {
   const list=document.querySelector<HTMLElement>("#history-list")!;
   const status=document.querySelector<HTMLElement>("#history-status")!;
   const count=document.querySelector<HTMLElement>("#history-count")!;
+  const clearButton=document.querySelector<HTMLButtonElement>("#clear-history");
+  let statusTimer=0;
   let loading:Promise<boolean>|undefined;
   async function rollback(batch:HistoryBatch,fix:HistoryFix|undefined,button:HTMLButtonElement) {
     const label=fix?"this fix":"the applied fixes in this batch";
@@ -60,6 +104,7 @@ export function historyUI() {
     const focusedBatch=active instanceof HTMLElement&&active.tagName==="SUMMARY"&&list.contains(active)?active.closest<HTMLElement>("[data-batch]")?.dataset.batch:undefined;
     const open=new Set([...list.querySelectorAll<HTMLDetailsElement>("details[open]")].map(element=>element.dataset.batch));
     list.replaceChildren();count.textContent=String(batches.length);
+    if(clearButton)clearButton.hidden=!batches.length;
     if(!batches.length) {
       const empty=document.createElement("p");empty.className="history-empty";
       empty.textContent="No submitted batches yet. Send your Queue to save its first history entry.";
@@ -117,6 +162,24 @@ export function historyUI() {
     if(loading)await loading;
     return refresh();
   }
+  clearButton?.addEventListener("click",async()=>{
+    const total=Number(count.textContent)||0;
+    try {
+      if(!total||!await confirmClearHistory(total))return;
+      clearButton.disabled=true;status.textContent="Deleting History…";
+      const response=await fetch("/api/history",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"clear",confirm:true})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||"Could not delete History. Nothing was removed.");
+      const refreshed=await reload();
+      const message=`History cleared: ${result.removed} ${result.removed===1?"batch":"batches"} deleted.${refreshed?"":" History could not refresh; reload the page to retry."}`;
+      status.textContent=message;
+      clearTimeout(statusTimer);
+      statusTimer=window.setTimeout(()=>{if(status.textContent===message)status.textContent="";},3000);
+    } catch(error) {
+      console.error("Pinpoint could not clear History.",error);
+      status.textContent=error instanceof Error?error.message:"Could not delete History. Retry.";
+    } finally {clearButton.disabled=false;}
+  });
   document.querySelector("#history-link")?.addEventListener("click",event=>{
     event.preventDefault();
     document.querySelector("#history-fixes")?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"start"});

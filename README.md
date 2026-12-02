@@ -66,7 +66,7 @@ The green **Agent is Connected** badge in the popup means the Queue is running. 
 
 ### Changed your mind? History has your back
 
-Scroll to **History Fixes** at the bottom of the Queue (or press **History** next to the send button). Every sent batch is kept. Roll back a whole batch or a single fix and your agent will undo just that change and leave the rest alone.
+Scroll to **History Fixes** at the bottom of the Queue (or press **History** next to the send button). Every sent batch is kept. Roll back a whole batch or a single fix and your agent will undo just that change and leave the rest alone. **Clear History** deletes every saved batch (snapshots, screenshots and change receipts), after two separate confirmations: a first dialog, then a second where you type `DELETE`. Your current Queue and your project files are never touched.
 
 ## Use it on your own project
 

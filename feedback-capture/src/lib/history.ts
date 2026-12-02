@@ -130,6 +130,18 @@ export const submitBatch=()=>withHistoryLock(async()=>{
   return batch;
 });
 
+/** Removes every saved batch with its snapshots, screenshots and receipts. The Queue and project files are untouched. */
+export const clearHistory=()=>withHistoryLock(async()=>{
+  const batches=await readIndex();
+  let entries:string[]=[];
+  try { entries=await readdir(root); }
+  catch(error) { if(!missing(error))throw error; }
+  for(const entry of entries) {
+    if(entry!==".write-lock")await rm(resolve(root,entry),{recursive:true,force:true});
+  }
+  return {removed:batches.length};
+});
+
 export const requestRollback=(id:string,name?:string)=>withHistoryLock(async()=>{
   const batches=await readIndex();
   const batch=findBatch(batches,id);

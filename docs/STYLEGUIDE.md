@@ -127,54 +127,52 @@ New filenames connect a fix to its host project and creation date:
 `Fix-TouchUp-24-11-2026-001.md`. Keep the actual project name, not a hardcoded
 brand name. Daily counters survive deletion; legacy filenames remain unchanged.
 
-## Three final themes and cohesive Queue (v0.1.23)
+## Two final themes and cohesive Queue (v0.1.24)
 
-**Vector**, **Terminal** (the green, retro-terminal theme, id `relay`) and **Tally** are the
-three themes. All share a 24px rounded shell, a square gear, a large clickable Queue
-count, **Send Queue To Agent**, and dark and bright palettes. The gear is 26px and sits
-4px higher than the logo's centre line, the Pinpoint logo sits 3px in from the left edge,
-and the shortcut is the first section in both settings screens (followed by **Themes**,
-which uses the same type size and weight). No theme asks for a layout choice, so the
-Layout control is not shown. The send arrow is drawn 1px heavier than the other icons.
+**Minimal** (id `tally`) and **Terminal** (the green, retro-terminal theme, id `relay`) are the
+two themes; Vector was retired. Both share a 24px rounded shell, a square gear, a large
+clickable Queue count, **Send Queue To Agent**, and dark and bright palettes. The gear is
+26px and sits 4px higher than the logo's centre line, the Pinpoint logo sits 3px in from the
+left edge, and the shortcut is the first section in both settings screens (followed by
+**Themes**, which uses the same type size and weight). No theme asks for a layout choice,
+so the Layout control is not shown. The send arrow is drawn 1px heavier than the other icons.
+The shortcut is shown as plain text (for example "⌥ + ⇧ + P"), without an icon.
 
-Vector and Terminal use the compact 400 x 252 composition: a large count beside the
-three-line label "in your / current / Queue", and to its right three lines: connection
-status, the current page's title (one line, ending in an ellipsis when too long, with a
-magnifier icon) and the shortcut, drawn with a keyboard icon instead of the word
-"Shortcut". The label, status, page and shortcut share one 12px, weight-500 style. The
-status circle and the icons are all 14px. The count is sized (70px in Vector, 67px in Terminal) so its digits run from the top of the
-"Agent Connected" text to the bottom of the shortcut text, with the label 2px lower and
-the shortcut line 2px below the page line. The count sits in a fixed 168px column; in Vector
-the status block is nudged 15px to the left. "Agent Connected" is informational, not a
-button; it only becomes a retry button when offline. Terminal is a retro terminal:
-monospace throughout, a `> PINPOINT_` prompt, `[ok]`/`[!!]` status tags, a `$` before the
-page, faint scanlines and, on dark palettes, a soft phosphor glow. The words themselves
-never change; the prompts are drawn by CSS. Its palettes are Chalk / Green (bright) and
-Phosphor (dark, black with green type and visible scanlines), which is the default.
+Terminal uses the compact 400 x 252 composition: a large count beside the three-line label
+"in your / current / Queue", and to its right three lines: connection status, the current
+page's title (one line, ending in an ellipsis when too long) and the shortcut. The label,
+status, page and shortcut share one 12px, weight-500 style. The status tag and the prompts
+are drawn by CSS. The count is sized (67px) so its digits run from the top of the
+"Agent Connected" text to the bottom of the shortcut text, with the label 2px lower and the
+shortcut line 2px below the page line. "Agent Connected" is informational, not a button; it
+only becomes a retry button when offline. Terminal is a retro terminal: monospace
+throughout, a `> PINPOINT_` prompt, `[ok]`/`[!!]` status tags, a `$` before the page,
+faint scanlines and, on dark palettes, a soft phosphor glow. The words themselves never
+change. Its palettes are Chalk / Green (bright) and Phosphor (dark, black with green type
+and visible scanlines), which is the default.
 
-Tally is a 340px centered column: wordmark and gear, an 88px light count with
-"in Queue", **Add Pin** and **Send Queue** side by side, and a keyboard-icon shortcut
-line. Tally shows no "Agent Connected" line; the status only appears (and the popup
-grows) when the Queue is offline. The accessible name is still "Send Queue To Agent".
-Tally has one layout: both actions use the solid accent fill, 50px tall. The count's hover
-highlight hugs the number, "in Queue" sits 3px right and 2px up, and the shortcut line is a
-quieter tone than the other muted text. The earlier Minimal theme
-was retired; a saved Minimal selection moves to Vector.
+Minimal is a 340px centered column: wordmark and gear, an 88px light count with "in Queue",
+**Add Pin** and **Send Queue** side by side, and the shortcut line. It shows no "Agent
+Connected" line; the status only appears (and the popup grows) when the Queue is offline.
+The accessible name is still "Send Queue To Agent". It has one layout: both actions use the
+solid accent fill, 50px tall with 14px corners. "in Queue" sits 3px right and 2px up, and
+the shortcut line is a quieter tone than the other muted text. In both themes the Queue
+count's hover rectangle hugs the count with equal space on its left and right. Select
+Element and Add Pin use the supplied [select icon](../feedback-capture/extension/select-icon.png)
+as a current-color mask; there is no plus icon. Palettes: Ink / Hot Pink and Paper / Pink.
 
-Controls in Tally have 14px corners. Select Element and Add Pin use the
-supplied [select icon](../feedback-capture/extension/select-icon.png) as a current-color
-mask; there is no plus icon.
-
-**Frame** (Settings → Themes) switches every theme between *Outline* (the crisp
-frame) and *Glass*: a translucent, softly blurred surface with a hairline highlight and a
-gentle shadow, also applied to the on-page capture panel. How much of the page shows
-through the toolbar popup itself depends on Firefox and the operating system.
+**Frame** (Settings → Themes) switches every theme between *Outline* (the crisp frame) and
+*Glass*, a borderless frosted sheet in the spirit of Apple's materials: no outline, a
+rounded 30px sheet lit from above with a specular top edge, a soft inner shade, soft colour
+glows from the theme accent behind it, glossy gradient action buttons, and a backdrop blur
+that really blurs the page behind the on-page capture panel. A toolbar popup cannot blur
+the desktop, so it carries its own colour behind the sheet; how much of the Firefox panel
+shows through still depends on Firefox and the operating system.
 
 Tooltips are the native hover tooltips on every control. The status reads "Your local
 Queue is connected to your Agent" when connected, and the recovery advice when offline.
-Only the palettes still offered are listed: Vector (Ink / Pink, Porcelain), Relay
-(Chalk / Green, Phosphor), Tally (Ink / Hot Pink, Paper / Pink). Saved
-selections of removed palettes move to the nearest remaining one.
+Saved selections of removed palettes or themes move to the nearest remaining one (Vector
+and the earlier Minimal move to the new Minimal).
 
 Hovering the Queue count draws the same rounded highlight as the gear; the label is
 never underlined. The popup never shows a scrollbar.
@@ -184,17 +182,21 @@ spring, about 300ms) while the form fades out, then plays an animated checkmark 
 that zooms in, a drawn tick and one soft ring) and a brief "Added to your Queue" before
 the card fades away. No "Saved to Queue as …" message is shown.
 
-Motion is one simple language: a slight zoom (about 3% on hover and keyboard focus,
-a small press-in on click, a quick zoom-in when the count changes). Nothing loops or
-delays an action. Reduced-motion mode removes all of it, including the checkmark's
-animation. No compact popup fetches recent fixes; the count opens the full Queue.
+Motion is one snappy language, defined as shared easing tokens: `--ease-snap`
+(`cubic-bezier(.2,.9,.25,1)`, fast out of the gate), `--ease-spring`
+(`cubic-bezier(.34,1.56,.64,1)`, a hair of overshoot) and `--ease-out`
+(`cubic-bezier(.16,1,.3,1)`). Buttons zoom to 104% on hover and focus and press in to 95%
+(70ms); the gear turns, the send arrow nudges and the pin icon tips on hover; the count
+pops in when it changes; the capture panel springs open; messages, dialogs, new Queue
+cards and views ease in, and removed cards slide out. Everything settles in about 150-300ms,
+nothing loops or delays an action, and reduced-motion mode removes all of it, including the
+checkmark's animation. No compact popup fetches recent fixes; the count opens the full Queue.
 
-Retired themes (the eleven earlier studies and every older exploration) are gone.
-A saved selection of a retired theme migrates to Vector, and previously saved
-Vector/Relay layout indices 1 and 2 migrate to the compact layout while keeping the
-palette index. These upgrades never touch fixes. Corrupt or unknown settings
-still report errors. New users start with Vector. Classic is not offered in the
-picker; its renderer and neutral Queue tokens remain for explicitly saved legacy settings.
+Retired themes (Vector, the earlier studies and every older exploration) are gone. Previously
+saved Relay layout indices 1 and 2 migrate to the compact layout while keeping the palette
+index. These upgrades never touch fixes. Corrupt or unknown settings still report errors.
+New users start with Minimal. Classic is not offered in the picker; its renderer and neutral
+Queue tokens remain for explicitly saved legacy settings.
 
 On the Queue page, "Fix removed." and "Fix updated." disappear after three seconds,
 screenshots carry no highlight frame (only the selected element is outlined), and
@@ -240,6 +242,12 @@ all image colors or guessing which pixels were the outline.
 Fixes** at the bottom, respecting reduced motion. Submitted batch snapshots
 are immutable and independent of Queue deletion. Show honest per-fix states:
 awaiting agent, in progress, applied, no code change, and rolled back.
+**Clear History** (beside the History Fixes heading, shown only when batches exist)
+deletes every batch, snapshot, screenshot and receipt. It takes two confirmations: a
+first dialog, then a second step where the word DELETE must be typed before the
+final button enables. Escape or Cancel at either step changes nothing, and the API
+rejects a request without an explicit confirmation. There is no divider line above the
+section; its spacing from the Queue above is kept.
 Submission and rollback requests are not completion signals. A batch or fix
 rollback opens the agent chat with a scoped request and requires before/after change
 receipts; the UI itself never resets Git or overwrites project files.

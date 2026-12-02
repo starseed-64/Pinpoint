@@ -2,19 +2,20 @@
 
 ## Live design studio
 
-Open `/design` to compare the **three final themes: Vector, Terminal (a retro green
-terminal) and Tally**. Vector and Terminal follow the compact reference: a large count
-beside "in your current Queue", the agent status, the page title and the shortcut (shown
-with a keyboard icon), with two actions underneath. Tally centers a very large count above
-**Add Pin** and **Send Queue** side by side.
-Settings also offer a **Frame**: the crisp *Outline* or a soft, translucent *Glass*.
-Controls use one gentle zoom on hover, focus and press; reduced-motion
-preferences disable it. Select Element uses the supplied select icon, and saving a
+Open `/design` to compare the **two final themes: Minimal and Terminal (a retro green
+terminal)**. Minimal centers a very large count above **Add Pin** and **Send Queue** side
+by side. Terminal follows the compact reference: a large count beside "in your current
+Queue", the agent status, the page title and the shortcut (plain text), with two actions
+underneath.
+Settings also offer a **Frame**: the crisp *Outline* or a borderless, frosted *Glass* with a
+soft glow and a glossy highlight.
+Controls use quick, springy zooms on hover, focus and press; reduced-motion
+preferences disable them. Select Element uses the supplied select icon, and saving a
 fix plays a checkmark confirmation.
 
 Each theme offers dark and bright palettes. The earlier studies have been removed.
-New users start with Vector. Old Vector/Relay layouts migrate to the compact
-layout without changing their palette index; retired themes recover to Vector.
+New users start with Minimal. Old Relay layouts migrate to the compact
+layout without changing their palette index; retired themes, including Vector, recover to Minimal.
 Saved Classic settings remain readable for compatibility.
 Choose **Settings → Themes → Interface / Color theme / Frame** in the
 popup or full settings page.
@@ -101,7 +102,7 @@ Double-click `../TouchUp.command` from the kit root. It installs locked dependen
 
 The launcher checks `/api/feedback?health=1` before reusing a Queue and before opening a newly started one. The response identifies `app: "Pinpoint"`, `extensionId: "touchup-ui-feedback@local"`, its manifest version, and a SHA-256 identifier of the resolved feedback folder, not its raw path. This is a project/version-matching check, not authentication. `FEEDBACK_PROJECT_ROOT` is included in that identity; relative values resolve from `feedback-capture/`. A different add-on, project, service, or outdated build on port 4321 causes the launcher to stop with instructions rather than open the wrong Queue. The launcher always starts on port 4321 to match the extension, even if `PORT` is set in its environment.
 
-The current package is `artifacts/Pinpoint_v0.1.23.zip`. It keeps each agent chat named like its History entry by renaming it through the local agent host, and (0.1.21) worded the chat request so VS Code keeps the History name as its title, and (0.1.20) names each agent chat like its History entry, and (0.1.19) clears the "Opened your coding agent" confirmation after 3 seconds, and earlier (0.1.18) fine-tuned the Vector, Terminal and Tally spacing: the count is sized to the text beside it, the label and shortcut spacing, Tally's hover area, "in Queue", shortcut tone and button height. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit this version through the existing TouchUp Mozilla entry for persistent installation. The retained add-on ID is `touchup-ui-feedback@local`, not the original Pinpoint/PointFix ID.
+The current package is `artifacts/Pinpoint_v0.1.24.zip`. It retires Vector (Tally is now Minimal), shows the shortcut as plain text, adds a borderless frosted Glass frame, snappier micro-animations, and a double-confirmed Clear History; and (0.1.23) keeps each agent chat named like its History entry by renaming it through the local agent host, and (0.1.21) worded the chat request so VS Code keeps the History name as its title, and (0.1.20) names each agent chat like its History entry, and (0.1.19) clears the "Opened your coding agent" confirmation after 3 seconds, and earlier (0.1.18) fine-tuned the Vector, Terminal and Tally spacing: the count is sized to the text beside it, the label and shortcut spacing, Tally's hover area, "in Queue", shortcut tone and button height. There is no bundled signed XPI. Load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit this version through the existing TouchUp Mozilla entry for persistent installation. The retained add-on ID is `touchup-ui-feedback@local`, not the original Pinpoint/PointFix ID.
 
 When the signed XPI is missing or outdated, the launcher opens the Mozilla Add-ons developer page and reveals the current ZIP. Submit it as an unlisted update, download the signed XPI into `feedback-capture/artifacts/`, then run `TouchUp.command` again. The launcher names new packages `Pinpoint_v<version>.xpi` without changing their bytes or signatures; historical TouchUp manifests keep their old prefix. It reveals the current XPI for installation through Firefox's Add-ons Manager. Each changed extension release needs an increasing manifest version, new signing, and installation; this does not require Mac admin rights.
 
