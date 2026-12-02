@@ -139,10 +139,10 @@ Returned signed packages use `Pinpoint_v<version>.xpi`, with the version read fr
 
 8. Choose **Send Queue To Agent** in either UI. Pinpoint opens your project in VS Code and starts an agent chat with the request and skill attached, so there is nothing to paste. If VS Code or its `code` command is missing, the same request is copied for pasting. The compatible `touchup` skill applies every clear fix without asking (it asks only when a fix is truly unclear), runs focused checks, and deletes only completed notes. The handoff always starts a new chat; it cannot continue an existing conversation. The new chat is titled from its first line, "Pinpoint Queue Session".
 
-   **Skip the permission prompts (one-time setup).** VS Code asks before running each terminal command, and Pinpoint cannot change that for a chat it opens. Add this rule once under `chat.tools.terminal.autoApprove` in your VS Code *user* settings, which approves only Pinpoint's receipt helper and nothing chained after it:
+   **Skip the permission prompts (one-time setup).** VS Code asks before running each terminal command, and Pinpoint cannot change that for a chat it opens. Add this rule once under `chat.tools.terminal.autoApprove` in your VS Code *user* settings, which approves only Pinpoint's receipt helper (whether the kit sits in your project or runs from its own folder) and nothing chained after it:
 
    ```json
-   "/^node (?:\\.\\/)?feedback-capture\\/scripts\\/history\\.mjs (?:inspect|submit|begin|complete|reverted) [A-Za-z0-9_.\\/ \"-]*$/": true
+   "/^(?:FEEDBACK_PROJECT_ROOT=\"[^\"$`\\\\]*\" )?node (?:(?:\\.\\/)?feedback-capture\\/scripts\\/history\\.mjs|\"[^\"$`\\\\]*\\/scripts\\/history\\.mjs\") (?:inspect|submit|begin|complete|reverted)(?: [A-Za-z0-9_.\\/ \"-]*)?$/": true
    ```
 
    To approve everything in every new chat instead, set `chat.defaultConfiguration` to `{ "mode": "autopilot", "approvals": "allowAll" }`; that applies to all your VS Code chats, not just Pinpoint's. The main popup's **Agent is Connected / Agent is Offline** indicator means the local Queue was checked, not that an agent chat is connected. Hover or keyboard-focus it for recovery instructions; click to retry or allow local access. Queue/selection connection failures update this single indicator without duplicate banners.

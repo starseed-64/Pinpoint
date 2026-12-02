@@ -34,6 +34,19 @@ export async function bundledSkillPath() {
 
 export const installedSkillPath = () => resolve(projectDirectory, ".github/skills/touchup/SKILL.md");
 
+const helperCommand = /node feedback-capture\/scripts\/history\.mjs/g;
+
+/**
+ * When the kit is not copied into the website project (for example it runs from its own checkout), the skill's
+ * relative helper command would not exist there. Point it at the running kit and the project's notes instead.
+ */
+function withHelperPath(skill: string, kitDirectory: string) {
+  const insideProject = kitDirectory === resolve(projectDirectory, "feedback-capture");
+  const unsafe = (value: string) => /["\r\n`$\\]/.test(value);
+  if (insideProject || unsafe(kitDirectory) || unsafe(projectDirectory)) return skill;
+  return skill.replace(helperCommand, () => `FEEDBACK_PROJECT_ROOT="${projectDirectory}" node "${kitDirectory}/scripts/history.mjs"`);
+}
+
 function withMarker(skill: string) {
   const frontmatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(skill);
   if (!frontmatter) throw new Error("The bundled agent skill has no frontmatter.");
@@ -45,7 +58,8 @@ function withMarker(skill: string) {
  * A hand-edited or older unmarked copy is kept beside it as SKILL.previous.md before it is replaced.
  */
 export async function ensureSkill(): Promise<SkillStatus> {
-  const wanted = withMarker(await readFile(await bundledSkillPath(), "utf8"));
+  const bundled = await bundledSkillPath();
+  const wanted = withMarker(withHelperPath(await readFile(bundled, "utf8"), resolve(dirname(bundled), "../..")));
   const path = installedSkillPath();
   let existing: string | undefined;
   try {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, beforeEach, test } from "node:test";
 
 const root = await mkdtemp(join(tmpdir(), "pinpoint-agent-test-"));
@@ -41,6 +42,9 @@ test("the agent skill installs itself, stays current, and keeps a hand-edited ea
   const installed = await readFile(first.path, "utf8");
   assert.match(installed, /^---\nname: touchup\n/);
   assert.match(installed, /Installed and kept up to date by Pinpoint/);
+  const kit = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
+  assert.ok(installed.includes(`FEEDBACK_PROJECT_ROOT="${project}" node "${kit}/scripts/history.mjs" inspect <batch-id>`), "a kit outside the project is called by path, with the project as its root");
+  assert.doesNotMatch(installed, /node feedback-capture\/scripts/);
   assert.equal((await ensureSkill()).status, "current");
   await writeFile(first.path, `${installed}\nA stale line from an older Pinpoint\n`);
   assert.equal((await ensureSkill()).status, "updated", "a stale managed copy is refreshed silently");
