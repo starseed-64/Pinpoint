@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, beforeEach, test } from "node:test";
 
 const root = await mkdtemp(join(tmpdir(), "pinpoint-agent-test-"));
@@ -17,6 +17,7 @@ process.env.FEEDBACK_PROJECT_ROOT = project;
 process.env.PINPOINT_CODE_COMMAND = fake;
 process.env.PINPOINT_CODE_DELAY_MS = "0";
 const { ensureSkill, installedSkillPath, isTrustedRequest, launchAgent } = await import("../src/lib/agent.ts");
+const { findNewSession, nameAgentSession } = await import("../src/lib/session-title.ts");
 const { POST: handoff } = await import("../src/pages/api/handoff.ts");
 const { POST: saveFeedback } = await import("../src/pages/api/feedback.ts");
 const { agentPrompt, batchTitle, sendToAgent } = await import("../extension/handoff.mjs");
@@ -146,4 +147,18 @@ test("every screen reports the same outcome and uses the clipboard only when VS 
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("the chat Pinpoint just opened is found by project folder and launch time, and naming never throws", async () => {
+  const folder = pathToFileURL(project).href;
+  const launch = Date.parse("2026-12-02T10:00:00Z");
+  const sessions = [
+    { resource: "ahp-session:/old", title: "Old", createdAt: "2026-12-02T09:00:00Z", workingDirectories: [folder] },
+    { resource: "ahp-session:/other-project", title: "Other", createdAt: "2026-12-02T10:00:01Z", workingDirectories: ["file:///somewhere/else"] },
+    { resource: "ahp-session:/first", title: "First", createdAt: "2026-12-02T10:00:01Z", workingDirectories: [folder] },
+    { resource: "ahp-session:/newest", title: "Newest", createdAt: "2026-12-02T10:00:03Z", workingDirectories: [folder] },
+  ];
+  assert.equal(findNewSession(sessions, launch, project)?.resource, "ahp-session:/newest");
+  assert.equal(findNewSession(sessions.slice(0, 2), launch, project), undefined);
+  assert.equal(await nameAgentSession("Dec 2, 2026, 10:00 AM", launch), false, "skipped while a fake code command is configured");
 });

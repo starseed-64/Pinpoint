@@ -81,7 +81,7 @@ export async function ensureSkill(): Promise<SkillStatus> {
   return { path, status: existing === undefined ? "installed" : "updated", ...(previous ? { previous } : {}) };
 }
 
-function codeCommands() {
+export function codeCommands() {
   const override = process.env.PINPOINT_CODE_COMMAND;
   if (override) return [override];
   const home = process.env.HOME ?? "";
