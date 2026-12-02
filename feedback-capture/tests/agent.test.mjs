@@ -61,7 +61,7 @@ test("launching focuses this project's window, then opens an agent chat with the
   assert.deepEqual(result, { launched: true });
   const [focus, chat] = await calls();
   assert.equal(focus, project);
-  assert.match(chat, new RegExp(`^chat --reuse-window --mode agent --add-file ${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} Use the attached TouchUp skill to process my saved Pinpoint batch 12345678-1234-1234-1234-123456789abc`));
+  assert.match(chat, new RegExp(`^chat --reuse-window --mode agent --add-file ${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} Pinpoint Queue Session\\. Use the attached TouchUp skill to process my saved Pinpoint batch 12345678-1234-1234-1234-123456789abc`));
   assert.equal(chat.split("\n").length, 1, "the prompt is one plain line");
 });
 

@@ -15,10 +15,10 @@ export function handoffText(command) {
 export function agentPrompt(kind, batchId, fixName) {
   if (!/^[a-f0-9-]{36}$/.test(batchId)) throw new Error("The batch ID is invalid.");
   if (kind === "batch") {
-    return `Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Show me each fix to approve, make the changes, and record a change receipt for each one.`;
+    return `Pinpoint Queue Session. Use the attached TouchUp skill to process my saved Pinpoint batch ${batchId}. Apply every fix without asking for approval, ask me only when a fix is truly unclear, and record a change receipt for each one.`;
   }
   if (fixName !== undefined && !/^[\p{L}\p{N}_.-]+\.md$/u.test(fixName)) throw new Error("The fix filename is invalid.");
-  return `Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
+  return `Pinpoint Queue Session. Use the attached TouchUp skill to roll back ${fixName ? `fix ${fixName} from` : "the applied fixes in"} Pinpoint batch ${batchId}. Undo only the recorded changes and keep everything else.`;
 }
 
 /**
