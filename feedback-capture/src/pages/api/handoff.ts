@@ -34,7 +34,7 @@ export const POST: APIRoute = async ({ request }) => {
       count = batch.fixes.length;
       command = `/TouchUp batch ${batchId}`;
       const title = batchTitle(batch.submittedAt, locale);
-      chatName = title;
+      chatName = `Pinpoint: ${title}`;
       prompt = agentPrompt("batch", batchId, undefined, title);
     } else if (payload.action === "rollback" && "batchId" in payload && isBatchId(payload.batchId)) {
       const name = "name" in payload ? payload.name : undefined;
@@ -44,7 +44,7 @@ export const POST: APIRoute = async ({ request }) => {
       count = result.count;
       command = result.command;
       const title = batchTitle((await inspectBatch(batchId)).submittedAt, locale);
-      chatName = `Rollback ${title}`;
+      chatName = `Pinpoint: Rollback ${title}`;
       prompt = agentPrompt("rollback", batchId, name, title);
     } else {
       return Response.json({ error: "Unknown handoff action." }, { status: 400, headers });
