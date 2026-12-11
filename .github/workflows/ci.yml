@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: feedback-capture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: feedback-capture/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint:firefox
+      - run: npm run check
+      - run: npx playwright install --with-deps firefox chromium
+      - name: Run Firefox and Chrome UI tests
+        run: |
+          set +e
+          output=$(npm run test:browser 2>&1)
+          status=$?
+          printf '%s\n' "$output"
+          if [ "$status" -ne 0 ]; then
+            if [ "${#output}" -gt 3500 ]; then output=${output: -3500}; fi
+            output=${output//%/%25}
+            output=${output//$'\r'/%0D}
+            output=${output//$'\n'/%0A}
+            printf '::error::%s\n' "$output"
+          fi
+          exit "$status"
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: feedback-capture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: feedback-capture/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Run portable tests
+        run: |
+          $output = node --experimental-strip-types --test --test-reporter=spec tests/content.test.mjs tests/designs.test.mjs tests/project-match.test.mjs tests/security.test.mjs tests/history.test.mjs 2>&1
+          $exitCode = $LASTEXITCODE
+          $output | Write-Output
+          if ($exitCode -ne 0) {
+            $details = $output -join "`n"
+            $details = $details.Substring([Math]::Max(0, $details.Length - 3500)).Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
+            Write-Output "::error::$details"
+          }
+          exit $exitCode
+      - run: npm run lint:firefox
+      - run: npm run check

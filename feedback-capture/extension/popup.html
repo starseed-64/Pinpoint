@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="designs.css" />
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="appearance-settings.css" />
+    <title>Pinpoint</title>
+  </head>
+  <body>
+    <main class="card">
+      <section id="main-view">
+        <div class="popup-brand">
+          <img class="brand-logo" src="pinbox-logo-dark.png" alt="Pinpoint" />
+          <button id="open-settings" class="back-button" type="button" aria-label="Settings" title="Settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9.94 4.89 10.5 2.52h3l.56 2.37 1.5.63 2.08-1.29 2.13 2.13-1.29 2.08.63 1.5 2.37.56v3l-2.37.56-.63 1.5 1.29 2.08-2.13 2.13-2.08-1.29-1.5.63-.56 2.37h-3l-.56-2.37-1.5-.63-2.08 1.29-2.13-2.13 1.29-2.08-.63-1.5-2.37-.56v-3l2.37-.56.63-1.5-1.29-2.08 2.13-2.13 2.08 1.29Z" /><circle cx="12" cy="12" r="3" /></svg>
+          </button>
+        </div>
+        <p class="brand-tagline">Pin it. Queue it. Fix it.</p>
+        <div class="agent-connection">
+          <button id="connection-indicator" type="button" aria-labelledby="connection-status" aria-describedby="connection-help">
+            <span id="connection-status" class="connection-status" data-state="checking" role="status" aria-live="polite">Checking…</span>
+          </button>
+          <p id="connection-help" role="tooltip">Checking your local Queue, not a live agent chat.</p>
+        </div>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="primary-actions">
+          <button id="select-element" class="button icon-button primary" type="button" aria-label="Select Element" data-tooltip="Select Element to fix">
+            <span class="btn-icon select-icon" aria-hidden="true"></span>
+            <span>Select Element</span>
+          </button>
+          <button id="view-queue" class="button icon-button" type="button" data-tooltip="Open Queue" aria-labelledby="queue-label" aria-describedby="connection-help">
+            <svg class="btn-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+            <span id="queue-label">Queue (…)</span>
+          </button>
+          <button id="send-to-agent" class="button agent-button" type="button" disabled><span>Send Queue</span><span class="send-icon" aria-hidden="true">↗</span></button>
+        </div>
+        <p id="shortcut-hint" class="shortcut-hint" aria-live="polite"></p>
+        <p id="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="connection-recovery" class="connection-recovery" aria-label="Queue connection recovery" hidden>
+        <p id="recovery-status" role="status" aria-live="polite"></p>
+        <p id="recovery-guidance"></p>
+        <button id="grant-queue-access" class="link-button" type="button" hidden>Allow Queue access</button>
+      </section>
+
+      <section id="settings-view" hidden>
+        <header class="settings-header">
+          <button id="close-settings" class="back-button" type="button" aria-label="Back" title="Back">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <h1>Settings</h1>
+        </header>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="setting">
+          <h2 id="shortcut-title">Shortcut</h2>
+          <button id="record-shortcut" class="button text-button" type="button" aria-describedby="shortcut-status">Loading…</button>
+          <p id="shortcut-status" class="setting-status" role="status" aria-live="polite"></p>
+          <button id="reset-shortcut" class="link-button" type="button" disabled>Click, then press your new keys.</button>
+        </div>
+        <div class="divider" aria-hidden="true"></div>
+        <div data-appearance-settings></div>
+        <fieldset class="setting theme-setting">
+          <legend id="theme-title">Theme</legend>
+          <div class="theme-options">
+            <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+            <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+            <label><input type="radio" name="theme" value="vice" /><span>Ember</span></label>
+          </div>
+          <p class="setting-status" data-theme-status role="status" aria-live="polite"></p>
+        </fieldset>
+        <div class="divider" aria-hidden="true"></div>
+        <button id="more-settings" class="link-button" type="button">More settings…</button>
+      </section>
+    </main>
+    <script src="chrome-compat.js"></script>
+    <script src="inbox.js"></script>
+    <script src="shared.js"></script>
+    <script src="popup.js"></script>
+    <script src="appearance-settings.js"></script>
+  </body>
+</html>

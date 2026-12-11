@@ -1,0 +1,39 @@
+name: Publish Pinpoint Queue
+
+on:
+  push:
+    tags: ["queue-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: feedback-capture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: feedback-capture/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Verify the queue package version matches the tag
+        run: |
+          version="${GITHUB_REF_NAME#queue-v}"
+          package_version="$(node -p "require('./package.json').version")"
+          extension_version="$(node -p "require('./extension/manifest.json').version")"
+          [ "$version" = "$package_version" ] && [ "$version" = "$extension_version" ] || {
+            echo "Tag, package, and extension versions must match."
+            exit 1
+          }
+      - name: Publish public npm package
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

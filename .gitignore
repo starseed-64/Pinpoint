@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+/Pinpoint/
+feedback-capture/artifacts/
+feedback-capture/.voice/
+.DS_Store

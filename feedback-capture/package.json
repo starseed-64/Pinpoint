@@ -1,0 +1,55 @@
+{
+  "name": "@starseed-64/pinpoint-queue",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "pinpoint": "./scripts/cli.mjs"
+  },
+  "files": [
+    "astro.config.mjs",
+    "dist/",
+    "extension/",
+    "scripts/cli.mjs",
+    "scripts/history.mjs",
+    "scripts/setup-voice.mjs",
+    "scripts/start.mjs",
+    "scripts/transcribe.py",
+    "scripts/voice-requirements.txt",
+    "skills/",
+    "src/",
+    "tsconfig.json"
+  ],
+  "scripts": {
+    "dev": "astro dev --host 127.0.0.1 --port 4321 --strictPort",
+    "start": "node scripts/start.mjs",
+    "check": "astro check",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:browser": "npm run build && node --test --test-reporter=spec tests/browser/*.test.mjs",
+    "build": "astro build && tsc --ignoreConfig --target es2022 --module nodenext --moduleResolution nodenext --rewriteRelativeImportExtensions --skipLibCheck --types node --outDir dist/cli src/lib/agent.ts src/lib/history.ts",
+    "preview": "astro preview --host 127.0.0.1 --port 4321",
+    "lint:firefox": "web-ext lint --source-dir extension --warnings-as-errors",
+    "icons:generate": "node scripts/generate-icons.mjs",
+    "name:firefox": "node scripts/name-firefox-xpi.mjs",
+    "package:chrome": "node scripts/package-chrome.mjs",
+    "package:firefox": "node scripts/package-firefox.mjs",
+    "release:prepare": "node scripts/prepare-release.mjs",
+    "setup:voice": "node scripts/setup-voice.mjs",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=22.23.4",
+    "npm": ">=9.6.5"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.12",
+    "astro": "^7.4.10",
+    "undici": "8.12.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "jszip": "3.10.2",
+    "playwright": "1.65.1",
+    "typescript": "6.0.3",
+    "web-ext": "10.8.0"
+  }
+}

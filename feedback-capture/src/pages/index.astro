@@ -1,0 +1,663 @@
+---
+import logo from "../../extension/pinbox-logo-dark.png?url";
+import lightLogo from "../../extension/pinbox-logo-light.png?url";
+import icon from "../../extension/pinpoint-icon-32.png?url";
+import "../../extension/theme.css";
+import "../../extension/components.css";
+import { readTheme } from "../lib/theme.ts";
+import { categories } from "../lib/categories.ts";
+
+const title = "Pinpoint | Queue";
+const theme = await readTheme();
+---
+
+<!doctype html>
+<html lang="en" data-theme={theme}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#151216" />
+    <link rel="icon" type="image/png" href={icon} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div class="brandline">
+          <div class="brand-title">
+            <div class="brand-identity">
+              <img class="brand-logo" id="brand-logo" src={theme === "light" ? lightLogo : logo} data-dark-src={logo} data-light-src={lightLogo} alt="Pinpoint" />
+              <span class="terminal-logo">PINPOINT</span>
+              <p class="brand-tagline">Pin it. Queue it. Fix it.</p>
+            </div>
+            <span class="brand-divider" aria-hidden="true"></span>
+            <div class="title-group">
+              <h1 id="page-title">Queue</h1>
+              <span class="count" id="item-count">(0 Fixes)</span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="button clear-inbox" id="clear-inbox" type="button" hidden>Clear Queue</button>
+            <a class="button pinpoint-action pinpoint-secondary pinpoint-history" id="history-link" href="#history-fixes"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6M12 7v5l3 2"/></svg><span>History</span></a>
+            <button class="button agent-button pinpoint-action pinpoint-send" id="copy-brief" type="button" disabled><svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg><span>Send Queue</span></button>
+          </div>
+        </div>
+      </header>
+
+      <section class="inbox" aria-labelledby="page-title">
+        <p id="queue-status" role="status" aria-live="polite"></p>
+        <div class="feedback-list" id="feedback-list" aria-live="polite"></div>
+      </section>
+      <section id="history-fixes" class="history-section" aria-labelledby="history-title">
+        <div class="history-section-heading"><div><p class="section-eyebrow">KEEP THE CONTEXT</p><h2 id="history-title" tabindex="-1">History <span id="history-count">0</span></h2></div><button class="button pinpoint-action pinpoint-secondary clear-history" id="clear-history" type="button" hidden>Clear History</button></div>
+        <p class="history-guidance">Submitted batches stay here even after their Queue files are removed. Rollback adds a fix to your Queue; paste /pinpoint into your session when ready. Applied fixes need recorded before/after changes.</p>
+        <p id="history-status" role="status" aria-live="polite"></p>
+        <div id="history-list"><p>Loading fix history…</p></div>
+      </section>
+      <p class="storage-note">All reported fixes are locally stored <button class="folder-link" id="open-folder" type="button" aria-label="Open the Queue folder" title="Open the Queue folder">here</button> inside your project folder</p>
+    </main>
+    <dialog class="card confirm-dialog" id="clear-dialog" aria-labelledby="clear-title">
+      <div class="confirm-content">
+        <h2 id="clear-title">Clear all fixes?</h2>
+        <p id="clear-details"></p>
+        <div class="confirm-actions">
+          <button class="button keep-fixes" id="keep-fixes" type="button">Keep Fixes</button>
+          <button class="button delete-fixes" id="confirm-clear" type="button">Delete All Fixes</button>
+        </div>
+      </div>
+    </dialog>
+  <script type="application/json" id="category-data" set:html={JSON.stringify(categories)} />
+  </body>
+</html>
+
+<script>
+  import { appearanceTokens, getWorld, isAppearance } from "../../extension/designs.mjs";
+  import { showQueueReady, hideQueueReady, readQueueReadyPreference } from "../../extension/confirmation.mjs";
+  import { screenshotPreview } from "../lib/queue-screenshot.ts";
+  import { historyUI } from "../lib/history-ui.ts";
+  import type { ScreenshotSelection } from "../lib/screenshot.ts";
+  const history=historyUI(load);
+  const list = document.getElementById("feedback-list");
+  const status = document.getElementById("queue-status");
+  let statusTimer = 0;
+  /** Shows a short confirmation that disappears by itself. */
+  function flashStatus(message: string, milliseconds = 3000) {
+    if (!status) return;
+    status.textContent = message;
+    clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(() => { if (status.textContent === message) status.textContent = ""; }, milliseconds);
+  }
+  const count = document.getElementById("item-count");
+  const copyButton = document.querySelector<HTMLButtonElement>("#copy-brief");
+  const clearButton = document.querySelector<HTMLButtonElement>("#clear-inbox");
+  const clearDialog = document.getElementById("clear-dialog");
+  const clearDetails = document.getElementById("clear-details");
+  const keepFixesButton = document.getElementById("keep-fixes");
+  const confirmClearButton = document.getElementById("confirm-clear");
+  type FeedbackItem = { name: string; content: string; screenshot?: boolean; selection?:ScreenshotSelection };
+  let items: FeedbackItem[] = [];
+  let handoffCopied = false;
+  const seen = new Set<string>();
+  const categories = JSON.parse(document.getElementById("category-data")?.textContent ?? "[]") as { name: string; summary: string }[];
+  let editing: { name: string; draft: string; type: string; originalType: string } | undefined;
+  let loading: Promise<void> | undefined;
+
+  function fixText(content: string) {
+    const label = /^\*{0,2}Fix:\*{0,2}[ \t]*/m.exec(content);
+    return label ? content.slice(label.index + label[0].length).trimEnd() : "";
+  }
+
+  function noteType(content: string) {
+    return /^\*{0,2}Type:\*{0,2}[ \t]*(.*)$/m.exec(content)?.[1].trim() ?? "";
+  }
+
+  async function saveEdit(name: string, fix: string, type: string | undefined, saveButton: HTMLButtonElement) {
+    saveButton.disabled = true;
+    try {
+      const response = await fetch(`/api/feedback?name=${encodeURIComponent(name)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(type === undefined ? { fix } : { fix, type }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not save the fix.");
+      editing = undefined;
+      await reload();
+      flashStatus("Fix updated.");
+    } catch (error) {
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
+
+  function render() {
+    if (!list || !count || !copyButton || !clearButton) return;
+    if (editing && !items.some((item) => item.name === editing?.name)) editing = undefined;
+    const active = document.activeElement;
+    const restoreFocus = active instanceof HTMLTextAreaElement && active.classList.contains("edit-fix")
+      ? { start: active.selectionStart, end: active.selectionEnd }
+      : undefined;
+    list.replaceChildren();
+    count.textContent = `(${items.length} ${items.length === 1 ? "Fix" : "Fixes"})`;
+    copyButton.disabled = items.length === 0;
+    clearButton.hidden = !handoffCopied || items.length === 0;
+
+    if (items.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "card empty-state";
+      empty.innerHTML = '<span class="empty-mark" aria-hidden="true">＋</span><p>No fixes yet</p><span>Use Pinpoint to select an element and describe the fix.</span>';
+      list.append(empty);
+      return;
+    }
+
+    for (const [index, item] of items.entries()) {
+      const card = document.createElement("article");
+      card.className = "card feedback-item";
+      if (!seen.has(item.name)) {
+        seen.add(item.name);
+        card.dataset.enter = "";
+        card.style.setProperty("--i", String(Math.min(index, 8)));
+      }
+      const heading = document.createElement("div");
+      heading.className = "item-heading";
+      const label = document.createElement("strong");
+      label.className = "item-number";
+      label.textContent = `Fix ${items.length - index}:`;
+      const filename = document.createElement("code");
+      filename.textContent = item.name;
+      const title = document.createElement("div");
+      title.className = "item-title";
+      title.append(label, filename);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "button remove-item";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${item.name}`);
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try {
+          const response = await fetch(`/api/feedback?name=${encodeURIComponent(item.name)}`, { method: "DELETE" });
+          if (!response.ok) throw new Error("Could not remove the fix. Refresh Queue and try again.");
+          seen.delete(item.name);
+          if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            await card.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(28px) scale(.95)" }], { duration: 170, easing: "cubic-bezier(.5,0,.9,.4)", fill: "forwards" }).finished.catch(() => undefined);
+          }
+          await reload();
+          flashStatus("Fix removed.");
+        } catch (error) {
+          if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
+        } finally {
+          remove.disabled = false;
+        }
+      });
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "button edit-item";
+      edit.textContent = "Edit";
+      edit.setAttribute("aria-label", `Edit ${item.name}`);
+      edit.addEventListener("click", () => {
+        const current = noteType(item.content);
+        editing = { name: item.name, draft: fixText(item.content), type: current, originalType: current };
+        render();
+        list.querySelector<HTMLTextAreaElement>(".edit-fix")?.focus();
+      });
+      heading.append(title, edit, remove);
+      if (editing?.name === item.name) {
+        edit.hidden = true;
+        remove.hidden = true;
+        const form = document.createElement("div");
+        form.className = "edit-form";
+        const textarea = document.createElement("textarea");
+        textarea.className = "edit-fix";
+        textarea.maxLength = 5000;
+        textarea.value = editing.draft;
+        textarea.setAttribute("aria-label", `Fix for ${item.name}`);
+        const actions = document.createElement("div");
+        actions.className = "edit-actions";
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "button cancel-edit";
+        cancel.textContent = "Cancel";
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "button save-edit";
+        save.textContent = "Save";
+        save.disabled = textarea.value.trim() === "";
+        textarea.addEventListener("input", () => {
+          if (editing) editing.draft = textarea.value;
+          save.disabled = textarea.value.trim() === "";
+        });
+        textarea.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") cancel.click();
+          else if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !save.disabled) save.click();
+        });
+        cancel.addEventListener("click", () => {
+          editing = undefined;
+          render();
+          list.querySelector<HTMLButtonElement>(`[aria-label="Edit ${item.name}"]`)?.focus();
+        });
+        save.addEventListener("click", () => saveEdit(item.name, textarea.value, editing && editing.type !== editing.originalType ? editing.type : undefined, save));
+        actions.append(cancel, save);
+        const targetLine = item.content.split(/\r?\n/).find((line) => /^\*{0,2}Target:/.test(line));
+        if (targetLine) {
+          const target = document.createElement("code");
+          target.className = "edit-target";
+          target.textContent = targetLine.replace(/\*\*/g, "");
+          form.append(target);
+        }
+        const picker = document.createElement("select");
+        picker.className = "category-select";
+        picker.setAttribute("aria-label", "Category");
+        for (const option of [{ name: "", summary: "" }, ...categories]) {
+          const choice = document.createElement("option");
+          choice.value = option.name;
+          choice.textContent = option.name ? `${option.name} – ${option.summary}` : "No category";
+          picker.append(choice);
+        }
+        picker.value = editing?.type ?? "";
+        picker.addEventListener("change", () => {
+          if (editing) editing.type = picker.value;
+        });
+        form.append(picker, textarea, actions);
+        card.append(heading, form);
+        list.append(card);
+        continue;
+      }
+      const details = document.createElement("pre");
+      const lines = item.content.split(/\r?\n/);
+      while (lines.at(-1) === "") lines.pop();
+      // Each field is its own block with room around it; a multi-line Fix stays together in the Fix block.
+      let field: HTMLElement | undefined;
+      let inFix = false;
+      lines.forEach((line, index) => {
+        const label = inFix ? null : line.match(/^\*{0,2}(Page|Target|Type|Fix):\*{0,2}[ \t]?(.*)$/);
+        if (label) {
+          field = document.createElement("span");
+          field.className = label[1] === "Fix" ? "note-line fix-detail" : "note-line";
+          const strong = document.createElement("strong");
+          strong.textContent = `${label[1]}:`;
+          field.append(strong, document.createTextNode(label[2] ? ` ${label[2]}` : ""));
+          details.append(field);
+          inFix = label[1] === "Fix";
+        } else if (field) {
+          field.append(document.createTextNode(line));
+        } else {
+          details.append(document.createTextNode(line));
+        }
+        if (index < lines.length - 1) (field ?? details).append(document.createTextNode("\n"));
+      });
+      card.append(heading, details);
+      if (item.screenshot) {
+        card.append(screenshotPreview(item,`/api/screenshot?name=${encodeURIComponent(item.name)}`));
+      }
+      list.append(card);
+    }
+
+    if (restoreFocus) {
+      const textarea = list.querySelector<HTMLTextAreaElement>(".edit-fix");
+      textarea?.focus();
+      textarea?.setSelectionRange(restoreFocus.start, restoreFocus.end);
+    }
+  }
+
+  function load(): Promise<void> {
+    if (loading) return loading;
+    loading = (async () => {
+      try {
+        const response = await fetch("/api/feedback", { cache: "no-store" });
+        if (!response.ok) throw new Error("Queue unavailable");
+        const result: unknown = await response.json();
+        if (!result || typeof result !== "object" || !("items" in result) || !Array.isArray(result.items)
+          || !result.items.every((item): item is FeedbackItem => item && typeof item === "object"
+            && typeof item.name === "string" && typeof item.content === "string")) {
+          throw new Error("Queue returned an invalid fix list.");
+        }
+        items = result.items;
+        render();
+        if (status && "notice" in result && typeof result.notice === "string" && !status.textContent) status.textContent = result.notice;
+      } catch (error) {
+        if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue. Restart the local server and refresh.";
+        throw error;
+      } finally {
+        loading = undefined;
+      }
+    })();
+    return loading;
+  }
+
+  const brandLogo = document.querySelector<HTMLImageElement>("#brand-logo");
+  const themes = ["dark", "light", "vice"];
+  let designTokens: string[] = [];
+
+  async function syncAppearance() {
+    const response = await fetch("/api/appearance", { cache: "no-store" });
+    const appearance: unknown = await response.json();
+    if (!response.ok || !isAppearance(appearance)) throw new Error("Could not read the Queue design colors.");
+    for (const token of designTokens) document.documentElement.style.removeProperty(token);
+    const tokens = appearanceTokens(appearance);
+    designTokens = Object.keys(tokens);
+    for (const [name,value] of Object.entries(tokens)) document.documentElement.style.setProperty(name,value);
+    const world = getWorld(appearance);
+    document.documentElement.dataset.design=appearance.design;
+    document.documentElement.dataset.layout=String(appearance.layout);
+    document.documentElement.style.setProperty("--pinpoint-control-radius",appearance.design==="relay"?"8px":appearance.design==="tally"?"14px":"11px");
+    const light = world ? world.themes[appearance.palette].scheme === "light" : document.documentElement.dataset.theme === "light";
+    document.documentElement.style.colorScheme = light ? "light" : "dark";
+    const source = light ? brandLogo?.dataset.lightSrc : brandLogo?.dataset.darkSrc;
+    if (brandLogo && source) brandLogo.src = source;
+  }
+
+  function applyTheme(theme: string) {
+    document.documentElement.dataset.theme = theme;
+    const source = theme === "light" ? brandLogo?.dataset.lightSrc : brandLogo?.dataset.darkSrc;
+    if (brandLogo && source) brandLogo.src = source;
+  }
+
+  async function syncTheme() {
+    try {
+      const response = await fetch("/api/theme", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load the Queue theme.");
+      const { theme } = await response.json();
+      if (!themes.includes(theme)) throw new Error("Queue returned an invalid theme.");
+      applyTheme(theme);
+      await syncAppearance();
+    } catch (error) {
+      console.error("Pinpoint could not load its theme.", error);
+      if (status) status.textContent = "Could not synchronize the theme. Your current theme is unchanged.";
+    }
+  }
+
+  function refresh() {
+    syncTheme();
+    history.refresh();
+    load().catch((error) => console.error("Pinpoint could not refresh its Queue.", error));
+  }
+
+  async function reload() {
+    if (loading) await loading;
+    await load();
+  }
+
+  copyButton?.addEventListener("click", async () => {
+    hideQueueReady();
+    copyButton.disabled=true;
+    try {
+      await navigator.clipboard.writeText("/pinpoint");
+      handoffCopied = true;
+      render();
+      if (status) status.textContent = "";
+      try {
+        if (await readQueueReadyPreference()) showQueueReady();
+      } catch (error) {
+        console.error("Pinpoint could not read the Send Queue popup preference.", error);
+        showQueueReady();
+        flashStatus("Copied /pinpoint. Could not read the popup preference, so it is shown this time.");
+      }
+    } catch(error) {
+      console.error("Pinpoint could not copy the command.",error);
+      if(status)status.textContent="Clipboard unavailable. Type /pinpoint into your current agent chat.";
+    } finally {copyButton.disabled=items.length===0;}
+  });
+
+  clearButton?.addEventListener("click", () => {
+    if (!clearDialog || !clearDetails || items.length === 0) return;
+    clearDetails.textContent = `This deletes ${items.length} current Queue ${items.length === 1 ? "fix" : "fixes"}. Copying /pinpoint does not submit fixes; deleting them before the agent processes them prevents the agent from reading them. Submitted batch snapshots and change receipts remain in History. Unsubmitted fixes have no history backup.`;
+    if (clearDialog instanceof HTMLDialogElement) clearDialog.showModal();
+  });
+
+  keepFixesButton?.addEventListener("click", () => {
+    if (clearDialog instanceof HTMLDialogElement) clearDialog.close();
+  });
+
+  confirmClearButton?.addEventListener("click", async () => {
+    if (!(confirmClearButton instanceof HTMLButtonElement) || !(clearDialog instanceof HTMLDialogElement)) return;
+    confirmClearButton.disabled = true;
+    if (status) status.textContent = "Clearing Queue…";
+    try {
+      const response = await fetch("/api/feedback?all=1", { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not clear Queue.");
+      items = [];
+      handoffCopied = false;
+      render();
+      clearDialog.close();
+      if (status) status.textContent = `Queue cleared. ${result.deleted} ${result.deleted === 1 ? "fix" : "fixes"} deleted.`;
+    } catch (error) {
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not clear Queue.";
+    } finally {
+      confirmClearButton.disabled = false;
+    }
+  });
+
+  document.getElementById("open-folder")?.addEventListener("click", async () => {
+    try {
+      const response = await fetch("/api/open-folder", { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.path ? `${result.error} Folder: ${result.path}` : (result.error ?? "Could not open the folder."));
+      flashStatus(`Opened ${result.path}`, 5000);
+    } catch (error) {
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not reach Queue.";
+    }
+  });
+
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
+  });
+  refresh();
+</script>
+
+
+<style is:global>
+  :root {
+    background-color: var(--page-color);
+    background-image: var(--page-image);
+    background-size: var(--page-size, auto);
+    background-position: var(--page-position, 0 0);
+    background-repeat: var(--page-repeat, repeat);
+    background-attachment: fixed;
+  }
+  * { box-sizing: border-box; }
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    color: var(--text);
+    background: transparent;
+    font-family: var(--font-sans);
+    text-shadow: var(--text-shadow);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; }
+  .card { padding: 2rem; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--glass-fill); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); color: var(--text); }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0.75rem 1.5rem; color: var(--text); background: var(--button-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 13px; font-weight: 600; text-shadow: inherit; cursor: pointer; }
+  .button:not(:disabled):hover { background: var(--button-fill-hover); }
+  .button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  .button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .shell { max-width: 1060px; min-height: 100vh; margin: 0 auto; padding: 0 42px 112px; display: flex; flex-direction: column; }
+  .masthead { margin: 0 -42px; padding: 24px 42px 0; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .brandline { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+  .brand-title { display: flex; align-items: center; gap: 22px; }
+  .brand-identity { flex: none; width: 220px; }
+  .brand-divider { flex: none; width: 1px; height: 44px; background: var(--glass-border); }
+  .brand-logo { width: 100%; height: auto; display: block; }
+  .terminal-logo { display:none; color:var(--fg); font:600 26px/1.1 ui-monospace,"SFMono-Regular",Menlo,Monaco,Consolas,monospace; letter-spacing:.02em; }
+  .terminal-logo::before { content:"> "; white-space:pre; }
+  .terminal-logo::after { content:"_"; }
+  html[data-design="relay"] .brand-logo { display:none; }
+  html[data-design="relay"] .terminal-logo { display:block; }
+  html[data-design="relay"] .brand-divider, html[data-design="relay"] .brand-tagline { display:none; }
+  html[data-design="relay"] .brand-identity { width:auto; }
+  html[data-design="relay"] .brand-title { align-items:baseline; }
+  html[data-design="relay"] .title-group { flex-direction:row; align-items:baseline; }
+  .brand-tagline { margin: 6px 0 0; color: var(--muted); font: 11px/1.5 var(--font-mono); }
+  h1 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: 0; line-height: 1.2; }
+  .clear-inbox[hidden] { display: none; }
+  .confirm-dialog { width: min(460px, calc(100vw - 32px)); padding: 0; background: var(--dialog-bg); }
+  .confirm-dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+  .confirm-content { padding: 22px; }
+  .confirm-content h2 { margin: 0; font-size: 18px; }
+  .confirm-content p { margin: 10px 0 20px; color: var(--text); font-size: 13px; line-height: 1.55; }
+  .confirm-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:9px; }
+  .delete-fixes { background: var(--accent-fill); }
+  .delete-fixes:not(:disabled):hover { background: var(--accent-fill-hover); }
+  .delete-fixes:disabled { cursor: wait; }
+  .inbox { flex: 1; padding: 28px 0 50px; }
+  #queue-status:empty { display: none; }
+  #queue-status:not(:empty) { margin: 0 0 14px; padding: 11px 14px; color: var(--text); background: var(--glass-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 13px; font-weight: 600; line-height: 1.5; }
+  .title-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .count { color: var(--muted); font: 12px/1.5 var(--font-mono); }
+  .feedback-list { display: grid; gap: 14px; }
+  .feedback-item { overflow: hidden; padding: 0; border-radius: 8px; }
+  .item-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: var(--glass-fill); border-bottom: 1px solid var(--glass-border); }
+  .item-title { min-width: 0; flex: 1 1 auto; display: flex; align-items: baseline; gap: 8px; }
+  .item-number { flex: 0 0 auto; padding: 4px 6px; color: var(--pink-text); border: 1px solid var(--glass-border); border-radius: 3px; font: 700 11px/1.5 var(--font-mono); }
+  .item-heading code { min-width: 0; overflow: hidden; color: var(--muted); font: 11px/1.5 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+  .edit-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: var(--radius); font-size: 12px; font-weight: 600; }
+  .edit-item + .remove-item { margin-left: 0; }
+  .edit-item[hidden], .remove-item[hidden] { display: none; }
+  .edit-form { display: grid; gap: 12px; padding: 17px; }
+  .edit-target { overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .edit-fix { display: block; width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px; color: var(--text); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: var(--radius); text-shadow: none; font: 14px/1.6 var(--font-sans); }
+  .edit-fix:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .edit-actions { display: flex; justify-content: flex-end; gap: 9px; }
+  .save-edit { background: var(--accent-fill); }
+  .save-edit:not(:disabled):hover { background: var(--accent-fill-hover); }
+  .remove-item { flex: 0 0 auto; margin-left: auto; min-height: 34px; padding: 0 11px; border-radius: var(--radius); font-size: 12px; font-weight: 600; }
+  .remove-item:not(:disabled):hover, .remove-item:focus-visible { color: var(--danger-text); background: var(--danger-fill); border-color: var(--danger-border); }
+  .feedback-item pre, .edit-form { background: var(--code-bg); }
+  .feedback-item pre { overflow: auto; max-height: 360px; margin: 0; padding: 17px; color: var(--muted); font: 12px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fix-shot-wrap { margin:0; padding:0 17px 17px; background:var(--code-bg); }
+  .fix-shot-frame { position:relative; display:block; width:max-content; max-width:100%; overflow:hidden; border:1px solid var(--glass-border); border-radius:10px; line-height:0; }
+  .fix-shot-frame:focus-visible { outline:2px solid var(--accent-fill); outline-offset:3px; }
+  .fix-shot { display:block; width:auto; max-width:100%; max-height:240px; height:auto; object-fit:contain; }
+  .screenshot-selection { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .screenshot-selection rect { fill:none; stroke:var(--accent-fill); stroke-width:2.5; }
+  .fix-shot-wrap figcaption { margin-top:7px; color:var(--muted); font:10px/1.5 var(--font-mono); }
+  .note-line { display: block; margin-top: 1em; }
+  .note-line:first-child { margin-top: 0; }
+  .fix-detail { color: var(--text); font: 14px/1.6 var(--font-sans); }
+  .fix-detail strong { color: var(--fix-text); font-weight: 600; }
+  .empty-state { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; text-align: center; }
+  .empty-state p { margin: 11px 0 4px; color: var(--text); font-size: 16px; font-weight: 600; }
+  .empty-state > span:last-child { font-size: 12px; }
+  .empty-mark { width: 38px; height: 38px; display: grid; place-items: center; color: var(--text); background: var(--accent-fill); border: 1px solid var(--glass-border); border-radius: var(--radius); font-size: 22px; }
+  .storage-note { margin: 34px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+  .category-select { width: 100%; min-height: 44px; padding: 0 12px; color: var(--text); background: var(--field-bg); border: 1px solid var(--field-border); border-radius: var(--radius); font: 13px var(--font-sans); text-shadow: inherit; cursor: pointer; }
+  .category-select option { color: var(--text); background: var(--field-bg); text-shadow: none; }
+  .category-select:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .folder-link { padding: 0; color: var(--pink-text); background: none; border: 0; font: inherit; font-weight: 600; text-decoration: underline; text-shadow: inherit; cursor: pointer; }
+  .folder-link:hover { text-decoration-thickness: 2px; }
+  .folder-link:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 3px; }
+  @media (max-width: 620px) {
+    .shell { padding: 0 20px 112px; }
+    .masthead { margin: 0 -20px; padding: 22px 20px 0; }
+    .header-actions { width: 100%; }
+    .header-actions .button { justify-content: center; padding-right: 0.75rem; padding-left: 0.75rem; }
+    .header-actions .agent-button { flex: 1 1 auto; gap: 8px; }
+    .brand-title { gap: 14px; }
+    .brand-identity { width: 144px; }
+    .brand-tagline { font-size: 9px; }
+    .title-group { flex-direction: column; gap: 4px; }
+    h1 { font-size: 23px; }
+  }
+  @media (max-width: 390px) {
+    .item-heading { flex-wrap: wrap; }
+    .item-title { flex-basis: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    .button:not(:disabled):hover { transform: none; }
+  }
+  .delete-fixes, .save-edit, .empty-mark { color: var(--accent-text); }
+  html { scroll-behavior:smooth; scroll-padding-top:24px; }
+  .masthead { margin:24px 0 0; padding:24px; border:1px solid var(--glass-border); border-radius:24px; background:var(--glass-fill); }
+  .brand-identity { width:144px; }
+  .brand-title { gap:18px; }
+  .brand-tagline { font-size:9px; white-space:nowrap; }
+  .count { font-size:14px; }
+  .card,.feedback-item { border-radius:20px; box-shadow:none; }
+  .button { border-radius:var(--pinpoint-control-radius,11px); }
+  .button.pinpoint-action { min-height:46px; gap:9px; padding:10px 14px; border-radius:var(--pinpoint-control-radius,11px); font-size:12px; }
+  .button.pinpoint-action:not(.pinpoint-secondary) { color:var(--accent-text); background:var(--accent-fill); border-color:transparent; }
+  .button.pinpoint-action.pinpoint-secondary { color:var(--text); background:var(--button-fill); }
+  .button.pinpoint-action:not(.pinpoint-secondary):hover:not(:disabled) { background:var(--accent-fill-hover); }
+  #history-link { min-width:94px; text-decoration:none; }
+  .header-actions { flex-wrap:wrap; }
+  .item-number { border-radius:7px; font-size:12px; padding:4px 8px; }
+  .history-section { padding-top:33px; scroll-margin-top:24px; }
+  .history-section-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .section-eyebrow { margin:0 0 9px; color:var(--muted); font:10px var(--font-mono); letter-spacing:.06em; }
+  #history-title { margin:0; font-size:28px; font-weight:500; letter-spacing:-.04em; }
+  #history-title:focus { outline:none; }
+  #history-count { margin-left:14px; padding:4px 8px; border:1px solid var(--glass-border); border-radius:7px; color:var(--muted); font:12px var(--font-mono); vertical-align:middle; }
+  .history-guidance { max-width:700px; margin:15px 0 24px; color:var(--muted); font-size:12px; line-height:1.75; }
+  #history-status:not(:empty) { padding:12px 15px; border:1px solid var(--glass-border); border-radius:11px; background:var(--glass-fill); color:var(--text); font-size:12px; overflow-wrap:anywhere; }
+  #history-list { display:grid; gap:14px; }
+  .history-empty { margin:0; padding:24px; color:var(--muted); border:1px dashed var(--glass-border); border-radius:20px; font-size:13px; }
+  .history-batch { padding:0; overflow:hidden; }
+  .history-batch>summary { padding:20px; cursor:pointer; }
+  .history-batch>summary:focus-visible { outline:2px solid var(--accent-fill); outline-offset:-4px; border-radius:16px; }
+  .history-heading { display:inline-grid; gap:7px; margin-left:6px; vertical-align:middle; }
+  .history-heading>strong { font-size:14px; font-weight:600; }
+  .history-progress { color:var(--muted); font:11px/1.5 var(--font-mono); }
+  .history-batch-actions { display:flex; align-items:center; gap:16px; padding:0 20px 20px; }
+  .history-batch-actions>span { max-width:420px; color:var(--muted); font-size:11px; line-height:1.65; }
+  .history-fix { padding:20px; border-top:1px solid var(--glass-border); background:var(--code-bg); }
+  .history-fix-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .history-fix-heading code { min-width:0; overflow-wrap:anywhere; color:var(--muted); font:10px/1.5 var(--font-mono); }
+  .history-state { display:inline-block; padding:4px 7px; border:1px solid var(--glass-border); border-radius:6px; color:var(--muted); font-size:10px; }
+  .clear-history[hidden] { display:none; }
+  .clear-history:not(:disabled):hover, .clear-history:focus-visible { color:var(--danger-text); background:var(--danger-fill); }
+  .confirm-dialog input.confirm-word { display:block; width:100%; min-height:44px; margin:0 0 20px; padding:0 12px; color:var(--text); background:var(--field-bg); border:1px solid var(--field-border); border-radius:var(--radius); font:600 14px var(--font-mono); letter-spacing:.08em; text-shadow:none; }
+  .history-state[data-state="applied"] { color:var(--fix-text); }
+  .history-fix>p { margin:14px 0; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text); font-size:13px; line-height:1.65; }
+  .history-fix .fix-shot-wrap { padding:14px 0 0; }
+  :root[data-design="relay"][data-theme] { --font-sans:ui-monospace,"SFMono-Regular",Menlo,Monaco,Consolas,monospace; --font-mono:var(--font-sans); }
+  html[data-design="tally"] .button.pinpoint-action { min-height:50px; font-size:13px; }
+  html[data-design="relay"] .pinpoint-action { text-transform:uppercase; font-weight:700; letter-spacing:-.025em; font-size:11px; }
+  html[data-design="relay"] .masthead { box-shadow:inset 0 0 0 3px var(--page-color); }
+  @media(max-width:620px) {
+    html[data-design="relay"] .terminal-logo { font-size:18px; }
+    html[data-design="relay"] #page-title { font-size:20px; }
+    html[data-design="relay"] .title-group { flex-wrap:nowrap; gap:6px; }
+    html[data-design="relay"] .count { font-size:12px; white-space:nowrap; }
+    .masthead { margin:20px 0 0; padding:20px; }
+    .header-actions { width:100%; }
+    .header-actions .clear-inbox { order:3; flex-basis:100%; }
+    .header-actions .agent-button { min-width:0; flex:1; padding-inline:10px; font-size:11px; }
+    .brand-title { gap:8px; }
+    .brand-identity { width:144px; }
+    .brand-tagline { font-size:8px; }
+    .history-batch-actions { align-items:flex-start; flex-direction:column; }
+    .button.pinpoint-action { padding-inline:11px; }
+    .confirm-actions .button { flex:1; min-width:0; }
+  }
+  @media(max-width:390px) {
+    html[data-design="relay"] .terminal-logo { font-size:14px; }
+    html[data-design="relay"] #page-title { font-size:18px; }
+    html[data-design="relay"] .count { font-size:11px; }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    :root { --ease-snap:cubic-bezier(.2,.9,.25,1); --ease-spring:cubic-bezier(.34,1.56,.64,1); --ease-out:cubic-bezier(.16,1,.3,1); }
+    .button { transition:transform 150ms var(--ease-spring),background-color 110ms var(--ease-snap),border-color 110ms var(--ease-snap),color 110ms var(--ease-snap),box-shadow 160ms var(--ease-snap); }
+    .button:not(:disabled):is(:hover,:focus-visible) { transform:scale(1.04); }
+    .button:not(:disabled):active { transform:scale(.95); transition-duration:70ms; }
+    .history-batch>summary:hover .history-heading { transform:scale(1.04); }
+    .history-heading { transform-origin:left center; transition:transform 180ms var(--ease-spring); }
+    .feedback-item[data-enter] { animation:item-in 300ms var(--ease-out) both; animation-delay:calc(var(--i,0)*45ms); }
+    @keyframes item-in { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+    .history-batch { transition:box-shadow 160ms var(--ease-snap); }
+    .confirm-dialog[open] { animation:dialog-in 220ms var(--ease-spring) both; }
+    .confirm-dialog[open]::backdrop { animation:backdrop-in 180ms var(--ease-snap) both; }
+    @keyframes dialog-in { from { opacity:0; transform:translateY(10px) scale(.94); } to { opacity:1; transform:none; } }
+    @keyframes backdrop-in { from { opacity:0; } to { opacity:1; } }
+    #queue-status:not(:empty), #history-status:not(:empty) { animation:status-in 200ms var(--ease-spring) both; }
+    @keyframes status-in { from { opacity:0; transform:translateY(-6px) scale(.98); } to { opacity:1; transform:none; } }
+    .edit-form { animation:item-in 220ms var(--ease-out) both; }
+    .empty-state { animation:item-in 300ms var(--ease-out) both; }
+    .fix-shot-frame { transition:transform 200ms var(--ease-spring); }
+  }
+</style>

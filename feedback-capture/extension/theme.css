@@ -1,0 +1,96 @@
+/* Shared Pinpoint tokens. The capture panel mirrors these colors inside its shadow root. */
+:root, :root[data-theme="dark"] {
+	color-scheme: dark;
+	--text: #f5f0f5;
+	--muted: #b6aab8;
+	--page-color: #151216;
+	--page-image: none;
+	--popup-shade: transparent;
+	--glass-fill: #211c22;
+	--glass-border: #443848;
+	--button-fill: #302734;
+	--button-fill-hover: #403247;
+	--accent-fill: #f70898;
+	--accent-fill-hover: #ff39b0;
+	--accent-text: #160b12;
+	--blob-opacity: 0;
+	--text-shadow: none;
+	--pink-text: #ff74c7;
+	--solid-fill: #211c22;
+	--tooltip-fill: #302734;
+	--tooltip-shade: transparent;
+	--tooltip-text: #f5f0f5;
+	--field-bg: #151216;
+	--field-border: #79667f;
+	--code-bg: #1a161c;
+	--fix-text: #ff74c7;
+	--dialog-bg: #211c22;
+	--success-text: #78ddaa;
+	--danger-fill: #35171f;
+	--danger-text: #ff8a9b;
+	--danger-border: #b94660;
+	--radius: 6px;
+	--font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+	--font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme="light"] {
+	color-scheme: light;
+	--text: #252125;
+	--muted: #6b5b6d;
+	--page-color: #f7f3f7;
+	--glass-fill: #ffffff;
+	--glass-border: #d9ccd9;
+	--button-fill: #f0e8f0;
+	--button-fill-hover: #e6d9e7;
+	--pink-text: #ad0068;
+	--solid-fill: #ffffff;
+	--tooltip-fill: #302734;
+	--tooltip-text: #f5f0f5;
+	--field-bg: #f7f3f7;
+	--field-border: #99869e;
+	--code-bg: #fcf9fc;
+	--fix-text: #ad0068;
+	--dialog-bg: #ffffff;
+	--success-text: #167444;
+	--danger-fill: #fce8ec;
+	--danger-text: #aa1739;
+	--danger-border: #da4261;
+}
+:root[data-theme="vice"] {
+	--text: #f7efe7;
+	--muted: #c5b3a1;
+	--page-color: #201914;
+	--glass-fill: #2a221c;
+	--glass-border: #594637;
+	--button-fill: #382d23;
+	--button-fill-hover: #493a2b;
+	--accent-fill: #f5ca88;
+	--accent-fill-hover: #ffdda6;
+	--accent-text: #201914;
+	--pink-text: #f5ca88;
+	--fix-text: #f5ca88;
+	--code-bg: #251d17;
+	--dialog-bg: #2a221c;
+	--solid-fill: #2a221c;
+	--tooltip-fill: #382d23;
+	--tooltip-text: #f7efe7;
+	--field-bg: #201914;
+	--field-border: #806753;
+}
+
+.button.agent-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	min-height: 44px;
+	padding: 0 14px;
+	color: var(--accent-text);
+	background: var(--accent-fill);
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	font: 600 13px/1.3 var(--font-sans);
+}
+.button.agent-button:hover:not(:disabled) { background: var(--accent-fill-hover); }
+.button.agent-button:disabled { opacity: .5; cursor: not-allowed; }
+.agent-button .send-icon { flex: none; font-size: 18px; line-height: 1; }

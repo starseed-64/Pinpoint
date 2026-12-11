@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Pinpoint",
+  "version": "1.0.0",
+  "description": "Pin it. Queue it. Fix it. Visual feedback for your coding agent, stored locally.",
+  "permissions": ["activeTab", "scripting", "storage", "clipboardWrite"],
+  "icons": {
+    "16": "pinpoint-icon-16.png",
+    "32": "pinpoint-icon-32.png",
+    "48": "pinpoint-icon-48.png",
+    "96": "pinpoint-icon-96.png",
+    "128": "pinpoint-icon-128.png"
+  },
+  "optional_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "scripts": ["inbox.js", "background.js"]
+  },
+  "action": {
+    "default_title": "Pinpoint: Select Element",
+    "default_icon": "pinpoint-icon-96.png",
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "start-element-selection": {
+      "suggested_key": {
+        "default": "Alt+Shift+P",
+        "mac": "Alt+Shift+P",
+        "windows": "Alt+Shift+P"
+      },
+      "description": "Select an element with Pinpoint"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "web_accessible_resources": [{
+    "resources": ["pinbox-logo-dark.png", "pinbox-logo-light.png", "designs.mjs", "confirmation.mjs", "pinpoint-pointer.png", "pinpoint-pointer-terminal.png", "pinpoint-pointer-terminal-light.png"],
+    "matches": ["<all_urls>"]
+  }],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pinpoint@starseed-64.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}
