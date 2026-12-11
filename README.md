@@ -7,7 +7,7 @@
 
 <h3 align="center">Pin it. Queue it. Fix it.</h3>
 
-<p align="center">Click any element. Say what needs to change. Send the whole batch to Copilot or Antigravity.</p>
+<p align="center">Click any element. Say what needs to change. Send the whole batch to Antigravity or Copilot.</p>
 
 <p align="center">
   <a href="#install">Install</a> ·
