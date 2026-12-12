@@ -129,3 +129,10 @@ Unzip `Pinpoint_v1.0.1_Chrome.zip` first and select the unzipped folder containi
 Make sure the local Queue is running on `http://127.0.0.1:4321/` for the same project folder, and that `.github/skills/pinpoint/SKILL.md` or `.agents/skills/pinpoint/SKILL.md` is present in your project root. For `http://` or `https://` sites (such as `http://localhost:3000` or a deployed preview/production URL), add a `.pinpoint-sites.json` file in your project root listing the allowed origins (for example, `["http://localhost:3000", "https://your-app.example.com"]`).
 
 </details>
+
+<details>
+<summary>No Pinpoint pointer or hover highlight in Firefox Responsive Design Mode?</summary>
+
+When using Firefox's Responsive Design Mode (**Tools → Browser Tools → Responsive Design Mode**, `⌥⌘M` on Mac / `Ctrl+Shift+M` on Windows), mobile device presets turn on **Touch Simulation** automatically, which suppresses mouse hover events. Click the **Touch Simulation** icon (hand/finger button) in the Responsive Design Mode toolbar to turn it off—your mobile viewport size stays the same, and the Pinpoint pointer and hover highlighting work normally.
+
+</details>
