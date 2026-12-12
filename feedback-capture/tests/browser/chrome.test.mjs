@@ -86,6 +86,24 @@ test("Chrome loads Pinpoint as a service worker and explains file access", async
     finally { chrome.commands.getAll = getAll; }
   });
   assert.equal(shortcut, "Alt+Shift+P", "Chrome's Mac symbols use Pinpoint's shortcut format");
+
+  await writeFile(join(projectRoot, ".pinpoint-sites.json"), JSON.stringify(["https://cooper.alex-kielwein.com", "http://localhost:3000"]));
+  try {
+    const matched = await worker.evaluate(async () => {
+      const allowed = chrome.extension.isAllowedFileSchemeAccess;
+      chrome.extension.isAllowedFileSchemeAccess = async () => false;
+      try {
+        const ok = await verifySiteInbox("http://localhost:3000/tasks");
+        const rejected = await verifySiteInbox("https://example.com/").then(() => "", error => error.message);
+        return { projectGuard: ok.projectGuard, rejected };
+      } finally {
+        chrome.extension.isAllowedFileSchemeAccess = allowed;
+      }
+    });
+    assert.deepEqual(matched, { projectGuard: true, rejected: "Not a project page." });
+  } finally {
+    await rm(join(projectRoot, ".pinpoint-sites.json"), { force: true });
+  }
 });
 
 test("Chrome saves a fix with its screenshot through the Queue", async () => {

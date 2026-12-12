@@ -1,6 +1,6 @@
 {
   "name": "@starseed-64/pinpoint-queue",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "bin": {
     "pinpoint": "./scripts/cli.mjs"

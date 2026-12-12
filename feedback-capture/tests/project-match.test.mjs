@@ -44,7 +44,7 @@ test("only real files in the running project with its installed skill match", as
   assert.equal(await matches(file), false, "nested projects use their own Queue");
 });
 
-test("websites and untrusted origins cannot claim a project match", async () => {
+test("websites and untrusted origins cannot claim a project match unless explicitly allowlisted", async () => {
   assert.deepEqual(await (await check("https://example.com/")).json(), { matched: false });
   assert.equal((await check(pathToFileURL(join(root, "pages/index.html")).href, "https://example.com")).status, 403);
   for (const page of ["file://remote-host/index.html", "file://192.0.2.1/index.html"]) {
@@ -52,6 +52,29 @@ test("websites and untrusted origins cannot claim a project match", async () => 
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: "The local file address must be on this computer." });
   }
+  await writeFile(join(root, ".pinpoint-sites.json"), JSON.stringify(["https://cooper.alex-kielwein.com", "http://localhost:3000"]));
+  assert.deepEqual(await (await check("https://cooper.alex-kielwein.com/")).json(), { matched: true });
+  assert.deepEqual(await (await check("http://localhost:3000/tasks")).json(), { matched: true });
+  assert.deepEqual(await (await check("https://example.com/")).json(), { matched: false });
+
+  await writeFile(join(root, ".pinpoint-sites.json"), JSON.stringify({ origins: ["HTTPS://Cooper.Alex-Kielwein.com/app", "http://localhost:3000/", "not-a-url"] }));
+  assert.deepEqual(await (await check("https://cooper.alex-kielwein.com/other")).json(), { matched: true });
+  assert.deepEqual(await (await check("http://localhost:3000")).json(), { matched: true });
+
+  await writeFile(join(root, ".pinpoint-sites.json"), "{invalid json");
+  assert.equal((await check("https://cooper.alex-kielwein.com/")).status, 500);
+
+  await writeFile(join(root, ".pinpoint-sites.json"), JSON.stringify(["https://cooper.alex-kielwein.com"]));
+  await rm(join(root, ".github/skills/pinpoint"), { recursive: true, force: true });
+  assert.deepEqual(await (await check("https://cooper.alex-kielwein.com/")).json(), { matched: false }, "allowlisted site still requires a valid Pinpoint skill");
+  await mkdir(join(root, ".agents/skills/pinpoint"), { recursive: true });
+  await writeFile(join(root, ".agents/skills/pinpoint/SKILL.md"), "---\nname: pinpoint\n---\n");
+  assert.deepEqual(await (await check("https://cooper.alex-kielwein.com/")).json(), { matched: true }, ".agents/skills/pinpoint/SKILL.md also satisfies the skill check");
+
+  await rm(join(root, ".agents"), { recursive: true, force: true });
+  await mkdir(join(root, ".github/skills/pinpoint"), { recursive: true });
+  await writeFile(join(root, ".github/skills/pinpoint/SKILL.md"), "---\nname: pinpoint\n---\n");
+  await rm(join(root, ".pinpoint-sites.json"), { force: true });
 });
 
 test("Send Queue preferences persist, validate input and report corrupt storage", async () => {

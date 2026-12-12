@@ -60,7 +60,7 @@ function renderAppearancePopup() {
   connectionHelp.textContent = designContext.guidance;
   connectionIndicator.title = connectionTip();
   connectionStatus.dataset.state = designContext.mode === "ready" ? "connected" : designContext.mode;
-  connectionStatus.textContent = designContext.mode === "ready" ? "Queue Connected" : designContext.mode === "checking" ? "Checking…" : designContext.mode === "inactive" ? "Not a project file" : "Queue Issue";
+  connectionStatus.textContent = designContext.mode === "ready" ? "Queue Connected" : designContext.mode === "checking" ? "Checking…" : designContext.mode === "inactive" ? "Not a project page" : "Queue Issue";
   shortcutHint.textContent = designContext.shortcutHint;
   sendButton.disabled = designContext.mode !== "ready" || !queuedCount;
   selectButton.disabled = designContext.mode === "inactive";

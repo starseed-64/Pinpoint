@@ -184,11 +184,16 @@ mistaken for the parent project. The Queue checks the project ID on extension
 requests, so a service change between checking and saving cannot send a fix to a
 different project.
 
-An HTTP/HTTPS address, including localhost, cannot prove which filesystem
-project serves it, so those pages are inactive in the extension. The skill file
+An HTTP/HTTPS address, including `localhost`, cannot automatically prove which filesystem
+project serves it, so unlisted web pages stay inactive in the extension. To allow
+Pinpoint on a project's `http://` or `https://` URLs (such as `http://localhost:3000` or
+a deployed site), create `.pinpoint-sites.json` at the project root with a JSON array of
+allowed origins (for example `["http://localhost:3000", "https://your-app.example.com"]`,
+or `{ "origins": [...] }`). Both the allowlisted origin and a valid installed Pinpoint
+skill are required for matching. The skill file
 does not prove Copilot has loaded the skill. Only one project's Queue can run on
 port 4321; switch the running Queue before working on another project. An older
-Queue must be rebuilt and restarted before automatic file matching is available.
+Queue must be rebuilt and restarted before automatic file and site matching is available.
 
 If you still see the old name or colors, open `Pinpoint.command`, select the
 website project and approve the restart if prompted, then refresh

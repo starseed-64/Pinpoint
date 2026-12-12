@@ -74,15 +74,17 @@ async function verifyInbox() {
 }
 
 async function verifySiteInbox(pageUrl) {
-  if (location.protocol === "chrome-extension:" && !(await browser.extension.isAllowedFileSchemeAccess())) {
-    throw new InboxConnectionError("File access is off.", "In Chrome, open Extensions, choose Pinpoint → Details and turn on “Allow access to file URLs”.", "inactive");
-  }
   let url;
   try { url = new URL(pageUrl); } catch {
-    throw new InboxConnectionError("Not a project file.", "Open a local file from the project whose Queue is running.", "inactive");
+    throw new InboxConnectionError("Not a project page.", "Open a local file or allowlisted site for the project whose Queue is running.", "inactive");
   }
-  if (url.protocol !== "file:") {
-    throw new InboxConnectionError("Not a project file.", "Open a local file from the project whose Queue is running.", "inactive");
+  const isFile = url.protocol === "file:";
+  const isWeb = url.protocol === "http:" || url.protocol === "https:";
+  if (!isFile && !isWeb) {
+    throw new InboxConnectionError("Not a project page.", "Open a local file or allowlisted site for the project whose Queue is running.", "inactive");
+  }
+  if (isFile && location.protocol === "chrome-extension:" && !(await browser.extension.isAllowedFileSchemeAccess())) {
+    throw new InboxConnectionError("File access is off.", "In Chrome, open Extensions, choose Pinpoint → Details and turn on “Allow access to file URLs”.", "inactive");
   }
   const health = await probeInbox();
   if (health.projectGuard !== true) {
@@ -101,7 +103,13 @@ async function verifySiteInbox(pageUrl) {
   const result = await response.json();
   if (typeof result?.matched !== "boolean") throw new InboxConnectionError("Project check returned an invalid response.", "Update and restart the Queue, then retry.");
   if (!result.matched) {
-    throw new InboxConnectionError("Not a project file.", "Open a file from the running Queue's project with the Pinpoint skill installed.", "inactive");
+    throw new InboxConnectionError(
+      "Not a project page.",
+      isWeb
+        ? "This site is not in .pinpoint-sites.json for the running Queue's project, or the Pinpoint skill is missing."
+        : "Open a file from the running Queue's project with the Pinpoint skill installed.",
+      "inactive",
+    );
   }
   const current = {
     projectId: health.projectId,

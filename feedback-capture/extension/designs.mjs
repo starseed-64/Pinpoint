@@ -142,7 +142,7 @@ export function renderDesign(appearance, context) {
   const quietStatus = world.id === "tally" && context.mode === "ready";
   const live = () => {
     const tip = escapeHTML(connectionTip());
-    const label = context.mode === "ready" ? "Queue Connected" : context.mode === "checking" ? "Checking…" : context.mode === "inactive" ? "Not a project file" : "Queue Issue";
+    const label = context.mode === "ready" ? "Queue Connected" : context.mode === "checking" ? "Checking…" : context.mode === "inactive" ? "Not a project page" : "Queue Issue";
     const [open, close] = context.mode === "ready"
       ? [`<span id="connection-indicator" class="live" aria-describedby="connection-help" title="${tip}">`, "</span>"]
       : [`<button id="connection-indicator" class="live" type="button" data-action="connection" aria-describedby="connection-help" title="${tip}">`, "</button>"];

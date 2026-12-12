@@ -183,6 +183,8 @@ instead of claiming success. Do not requeue the original fix automatically.
 
 The Queue installs and updates this skill at `.github/skills/pinpoint/SKILL.md`, `.agents/skills/pinpoint/SKILL.md`, and (when Antigravity's `~/.gemini/config` exists) `~/.gemini/config/skills/pinpoint/SKILL.md`; a previous hand-edited copy is saved beside each as `SKILL.previous.md`. Keep `Pinpoint/` in the host project root and add `/Pinpoint/` to `.gitignore` if notes should stay local.
 
+For `http://` or `https://` project sites (such as `http://localhost:3000` or a deployed preview/production URL), add a `.pinpoint-sites.json` file at the host project root containing a JSON array of allowed origins (for example `["http://localhost:3000", "https://your-app.example.com"]`, or `{ "origins": [...] }`). Local `file://` pages inside the project match automatically without `.pinpoint-sites.json`.
+
 The Firefox or Chrome extension connects only to the local Queue at `127.0.0.1:4321`; it cannot submit directly into an agent
 conversation. **Send Queue** in the extension and Queue copies `/pinpoint` for the user to paste into an
 existing chat. The skill snapshots the current Queue when it processes that command.

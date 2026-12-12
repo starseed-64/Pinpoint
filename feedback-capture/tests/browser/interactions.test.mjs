@@ -1855,18 +1855,26 @@ test("offline actions show visible recovery and a working retry", async (t) => {
   assert.equal(await page.locator("#message").textContent(), "");
 });
 
-test("local project files match automatically and unrelated pages stay inactive", async (t) => {
+test("local project files and allowlisted sites match automatically and unrelated pages stay inactive", async (t) => {
   const page = await popupPage(t);
   const initialProject = await page.evaluate(() => window.stored.queueProject);
   assert.equal(await page.locator("#connection-status").textContent(), "Queue Connected");
   await page.evaluate(async () => { window.activeUrl = "https://new-site.test/first"; await refreshCount(); });
-  assert.equal(await page.locator("#connection-status").textContent(), "Not a project file");
+  assert.equal(await page.locator("#connection-status").textContent(), "Not a project page");
   assert.equal(await page.locator("#connection-recovery").isVisible(), false);
   assert.equal(await page.locator("#select-element").isDisabled(), true);
   assert.equal(await page.locator("#send-to-agent").isDisabled(), true);
   await page.evaluate(async url => { window.stored.queueSites[url] = window.stored.queueProject; window.activeUrl = url; await refreshCount(); }, `${baseUrl}/`);
-  assert.equal(await page.locator("#connection-status").textContent(), "Not a project file", "a stored website link cannot make the Queue page eligible");
+  assert.equal(await page.locator("#connection-status").textContent(), "Not a project page", "a stored website link cannot make the Queue page eligible");
   assert.equal(await page.locator("#connection-recovery").isVisible(), false);
+  await writeFile(join(projectRoot, ".pinpoint-sites.json"), JSON.stringify(["https://new-site.test"]));
+  try {
+    await page.evaluate(async () => { window.activeUrl = "https://new-site.test/first"; await refreshCount(); });
+    assert.equal(await page.locator("#connection-status").textContent(), "Queue Connected");
+    assert.equal(await page.locator("#select-element").isDisabled(), false);
+  } finally {
+    await rm(join(projectRoot, ".pinpoint-sites.json"), { force: true });
+  }
   await page.evaluate(async fileUrl => { window.activeUrl = fileUrl; await refreshCount(); }, pathToFileURL(join(projectRoot, "index.html")).href);
   assert.equal(await page.locator("#connection-status").textContent(), "Queue Connected");
   assert.deepEqual(await page.evaluate(() => window.stored.queueProject), initialProject);
@@ -1879,7 +1887,7 @@ test("changing to an unrelated file blocks saving even if selection was already 
   const note = await captureControl(page, "textarea");
   await note.fill("Do not send this to another project");
   await (await captureControl(page, ".save")).click();
-  await page.waitForFunction(() => window.captureShadow.querySelector(".notice").textContent.includes("Not a project file"));
+  await page.waitForFunction(() => window.captureShadow.querySelector(".notice").textContent.includes("Not a project page"));
   assert.equal(await note.inputValue(), "Do not send this to another project");
   assert.equal((await (await fetch(`${baseUrl}/api/feedback?count=1`)).json()).count, 0);
 });

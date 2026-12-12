@@ -30,9 +30,9 @@
 
 **1. Add the extension** from [Releases](https://github.com/starseed-64/Pinpoint/releases/latest).
 
-**Firefox:** Download [**`Pinpoint_v1.0.0_Firefox.xpi`**](https://github.com/starseed-64/Pinpoint/releases/latest). Double-click it and confirm **Add**.
+**Firefox:** Download [**`Pinpoint_v1.0.1_Firefox.xpi`**](https://github.com/starseed-64/Pinpoint/releases/latest). Double-click it and confirm **Add**.
 
-**Chrome:** Download [**`Pinpoint_v1.0.0_Chrome.zip`**](https://github.com/starseed-64/Pinpoint/releases/latest) and unzip it. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the unzipped folder. Then open Pinpoint's **Details** and turn on **Allow access to file URLs**.
+**Chrome:** Download [**`Pinpoint_v1.0.1_Chrome.zip`**](https://github.com/starseed-64/Pinpoint/releases/latest) and unzip it. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the unzipped folder. Then open Pinpoint's **Details** and turn on **Allow access to file URLs** (for `file://` pages).
 
 **2. Paste it once into Copilot or Antigravity.** Open your Web Application project in VS Code or Antigravity and send:
 
@@ -48,7 +48,7 @@ Copilot or Antigravity gets the latest source from GitHub, installs the skill (b
 
 ### 1 · Point
 
-Open a local website file from your project in Firefox or Chrome. Click **Pinpoint → Add Pin**, then click the thing you want changed. Allow Queue access if Firefox asks.
+Open a local website file from your project—or an allowlisted `http://` / `https://` site listed in `.pinpoint-sites.json` at the project root—in Firefox or Chrome. Click **Pinpoint → Add Pin**, then click the thing you want changed. Allow Queue access if Firefox asks.
 
 **Mac:** Option + Shift + P · **Windows:** Alt + Shift + P
 
@@ -119,13 +119,13 @@ Open `chrome://extensions`, click **Details** on Pinpoint, and turn on **Allow a
 <details>
 <summary>Chrome fails to load the extension ("Manifest file is missing or unreadable")?</summary>
 
-Unzip `Pinpoint_v1.0.0_Chrome.zip` first and select the unzipped folder containing `manifest.json` in **Load unpacked** (not the `.zip` file itself, and not `feedback-capture/extension/` from the source repo, which is for Firefox). Keep the unzipped folder on disk because Chrome loads the extension from it.
+Unzip `Pinpoint_v1.0.1_Chrome.zip` first and select the unzipped folder containing `manifest.json` in **Load unpacked** (not the `.zip` file itself, and not `feedback-capture/extension/` from the source repo, which is for Firefox). Keep the unzipped folder on disk because Chrome loads the extension from it.
 
 </details>
 
 <details>
 <summary>Pinpoint shows Offline or does not match your project?</summary>
 
-Make sure the local Queue is running on `http://127.0.0.1:4321/` for the same project folder, and that `.github/skills/pinpoint/SKILL.md` or `.agents/skills/pinpoint/SKILL.md` is present in your project root.
+Make sure the local Queue is running on `http://127.0.0.1:4321/` for the same project folder, and that `.github/skills/pinpoint/SKILL.md` or `.agents/skills/pinpoint/SKILL.md` is present in your project root. For `http://` or `https://` sites (such as `http://localhost:3000` or a deployed preview/production URL), add a `.pinpoint-sites.json` file in your project root listing the allowed origins (for example, `["http://localhost:3000", "https://your-app.example.com"]`).
 
 </details>

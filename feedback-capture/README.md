@@ -111,14 +111,13 @@ has the Pinpoint skill installed; symlink escapes and nested projects are exclud
 Extension requests include the expected project ID, which the Queue checks again at
 request time. An older Queue must be rebuilt and restarted before matching works.
 
-HTTP/HTTPS addresses, including localhost, cannot prove which project serves them,
-so those pages remain inactive. Skill installation does not prove Copilot has loaded
+HTTP/HTTPS addresses, including `localhost`, cannot automatically prove which filesystem project serves them, so unlisted websites remain inactive. To enable Pinpoint on a project's dev server or deployed web URLs, add a `.pinpoint-sites.json` file in `<projectRoot>` containing an array of allowed origins (for example `["http://localhost:3000", "https://your-app.example.com"]`, or `{ "origins": [...] }`); the Queue matches those origins only when the project also has a valid Pinpoint skill installed. Skill installation does not prove Copilot has loaded
 the skill. Only one Queue can run on port 4321; the Firefox extension itself cannot start or switch it. The
 Copilot skill can launch the Queue through the Pinpoint npm package when that
 package is published. Project identifiers protect against accidental mismatches,
 not a malicious local service.
 
-The source version is **1.0.0** (v1.0). It includes the publishable `@starseed-64/pinpoint-queue` CLI, which can start or safely update the Queue for the current project when Copilot handles `/pinpoint`. This package has **not been published yet**; the [one-paste Copilot setup](../README.md#install) uses the latest full source kit from GitHub instead. Its installed skill uses the kit's local CLI. Publishing requires the repository's `NPM_TOKEN` Actions secret and a matching `queue-v1.0.0` tag. The Firefox add-on ZIP is unsigned; load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit it as a **new add-on** on Mozilla for persistent installation. A signed XPI must be uploaded separately to GitHub Releases. The new stable add-on ID is `pinpoint@starseed-64.github.io`.
+The source version is **1.0.1** (v1.0.1). It includes the publishable `@starseed-64/pinpoint-queue` CLI, which can start or safely update the Queue for the current project when Copilot handles `/pinpoint`. This package has **not been published yet**; the [one-paste Copilot setup](../README.md#install) uses the latest full source kit from GitHub instead. Its installed skill uses the kit's local CLI. Publishing requires the repository's `NPM_TOKEN` Actions secret and a matching `queue-v1.0.1` tag. The Firefox add-on ZIP is unsigned; load `extension/manifest.json` temporarily through Firefox's `about:debugging`, or submit it as a **new add-on** on Mozilla for persistent installation. A signed XPI must be uploaded separately to GitHub Releases. The new stable add-on ID is `pinpoint@starseed-64.github.io`.
 
 Firefox treats v1.0 as a separate add-on: settings and permissions do not transfer automatically. Disable the older add-on to avoid duplicate shortcuts and grant local Queue access again. Your project's Queue, History, receipts and screenshots stay intact; update and restart the Queue from the matching source kit separately.
 
