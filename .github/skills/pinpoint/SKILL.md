@@ -159,7 +159,7 @@ instead of claiming success. Do not requeue the original fix automatically.
 
 Copy `feedback-capture/` and `Pinpoint.command` to the target project root and run
 `Pinpoint.command` (or `npm --prefix feedback-capture start`). Starting the Queue installs this
-skill into `.github/skills/pinpoint/SKILL.md` and `.agents/skills/pinpoint/SKILL.md` and keeps it current; a previous
+skill into `.github/skills/pinpoint/SKILL.md`, `.agents/skills/pinpoint/SKILL.md`, and (when Antigravity's `~/.gemini/config` exists) `~/.gemini/config/skills/pinpoint/SKILL.md` and keeps it current; a previous
 hand-edited copy is saved beside it as `SKILL.previous.md`. Keep `Pinpoint/` in the host project
 root and add `/Pinpoint/` to `.gitignore` if notes should stay local.
 

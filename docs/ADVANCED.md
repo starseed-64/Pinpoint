@@ -39,8 +39,13 @@ Windows; keep paths with spaces safely quoted for the current shell.
    `npm --prefix feedback-capture run build`. Do not use the npm Queue package:
    it is not published yet. If either command fails, report the error.
 4. From the **website project root**, run
-   `node "<absolute-kit-path>/feedback-capture/scripts/cli.mjs" --local-kit start`.
-   This installs/updates `.github/skills/pinpoint/SKILL.md` and `.agents/skills/pinpoint/SKILL.md` and starts the Queue.
+   `node "<absolute-kit-path>/feedback-capture/scripts/cli.mjs" --local-kit start`
+   (in Antigravity, run outside the terminal sandbox if needed to access the
+   extracted kit and bind `127.0.0.1:4321`).
+   This installs/updates `.github/skills/pinpoint/SKILL.md` (Copilot),
+   `.agents/skills/pinpoint/SKILL.md` (Antigravity workspace), and — when
+   `~/.gemini/config` exists — `~/.gemini/config/skills/pinpoint/SKILL.md`
+   (global Antigravity skill for all projects) and starts the Queue.
    Keep the kit: the installed skill records its absolute local CLI path.
 5. Verify `http://127.0.0.1:4321/api/feedback?health=1&details=1`: it must identify
    **Pinpoint**, add-on ID **pinpoint@starseed-64.github.io**, the website project's

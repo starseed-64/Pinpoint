@@ -40,7 +40,7 @@
 Set up Pinpoint for this workspace on Mac or Windows. Follow the setup instructions at https://raw.githubusercontent.com/starseed-64/Pinpoint/main/docs/ADVANCED.md. Preserve my files, install the skill, start the Queue, and verify it is ready.
 ```
 
-Copilot or Antigravity gets the latest source from GitHub, installs the skill, and starts your local Queue. No manual skill copying or terminal commands.
+Copilot or Antigravity gets the latest source from GitHub, installs the skill (both for this project and globally for all Antigravity projects), and starts your local Queue. No manual skill copying or terminal commands.
 
 <br><br>
 

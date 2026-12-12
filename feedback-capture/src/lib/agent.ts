@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { access, mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { projectDirectory } from "./inbox.ts";
@@ -34,6 +35,17 @@ export async function bundledSkillPath() {
 
 export const installedSkillPath = () => resolve(projectDirectory, ".github/skills/pinpoint/SKILL.md");
 export const antigravitySkillPath = () => resolve(projectDirectory, ".agents/skills/pinpoint/SKILL.md");
+
+function antigravityConfigDir() {
+  const override = process.env.PINPOINT_ANTIGRAVITY_CONFIG_DIR;
+  if (override !== undefined) return override || undefined;
+  return resolve(homedir(), ".gemini/config");
+}
+
+export const globalAntigravitySkillPath = () => {
+  const configDir = antigravityConfigDir();
+  return configDir ? resolve(configDir, "skills/pinpoint/SKILL.md") : undefined;
+};
 
 function withMarker(skill: string, bundled: string) {
   const frontmatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(skill);
@@ -81,7 +93,8 @@ async function syncSkillFile(path: string, wanted: string): Promise<SkillStatus>
 }
 
 /**
- * Keeps the agent skill installed in the website project (for Copilot and Antigravity), so the user never copies it by hand.
+ * Keeps the agent skill installed in the website project (for Copilot and Antigravity),
+ * and globally for Antigravity when ~/.gemini/config exists, so the user never copies it by hand.
  * A hand-edited or older unmarked copy is kept beside it as SKILL.previous.md before it is replaced.
  */
 export async function ensureSkill(): Promise<SkillStatus> {
@@ -90,6 +103,16 @@ export async function ensureSkill(): Promise<SkillStatus> {
   const wanted = withMarker(await readFile(bundled, "utf8"), bundled);
   const primary = await syncSkillFile(installedSkillPath(), wanted);
   await syncSkillFile(antigravitySkillPath(), wanted);
+  const globalConfig = antigravityConfigDir();
+  const globalSkill = globalAntigravitySkillPath();
+  if (globalConfig && globalSkill) {
+    try {
+      await access(globalConfig);
+      await syncSkillFile(globalSkill, wanted);
+    } catch (error) {
+      if (!missing(error)) throw error;
+    }
+  }
   return primary;
 }
 

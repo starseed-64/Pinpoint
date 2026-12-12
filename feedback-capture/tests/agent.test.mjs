@@ -16,7 +16,9 @@ await chmod(fake, 0o755);
 process.env.FEEDBACK_PROJECT_ROOT = project;
 process.env.PINPOINT_CODE_COMMAND = fake;
 process.env.PINPOINT_CODE_DELAY_MS = "0";
-const { antigravitySkillPath, ensureSkill, installedSkillPath, isTrustedRequest, launchAgent } = await import("../src/lib/agent.ts");
+const antigravityConfig = join(root, "agy-config");
+process.env.PINPOINT_ANTIGRAVITY_CONFIG_DIR = antigravityConfig;
+const { antigravitySkillPath, ensureSkill, globalAntigravitySkillPath, installedSkillPath, isTrustedRequest, launchAgent } = await import("../src/lib/agent.ts");
 const { findNewSession, nameAgentSession } = await import("../src/lib/session-title.ts");
 const { POST: handoff } = await import("../src/pages/api/handoff.ts");
 const { POST: saveFeedback } = await import("../src/pages/api/feedback.ts");
@@ -28,6 +30,7 @@ beforeEach(async () => {
   await rm(failFlag, { force: true });
   await rm(join(project, ".github"), { recursive: true, force: true });
   await rm(join(project, ".agents"), { recursive: true, force: true });
+  await rm(antigravityConfig, { recursive: true, force: true });
   await rm(join(project, "Pinpoint"), { recursive: true, force: true });
 });
 
@@ -39,10 +42,12 @@ async function queueFix(comment = "Add breathing room") {
 }
 
 test("the agent skill installs itself, stays current, and keeps a hand-edited earlier copy", async () => {
+  await mkdir(antigravityConfig, { recursive: true });
   const first = await ensureSkill();
   assert.equal(first.status, "installed");
   assert.equal(first.path, installedSkillPath());
   assert.equal(await readFile(antigravitySkillPath(), "utf8"), await readFile(first.path, "utf8"));
+  assert.equal(await readFile(globalAntigravitySkillPath(), "utf8"), await readFile(first.path, "utf8"));
   const installed = await readFile(first.path, "utf8");
   assert.match(installed, /^---\nname: pinpoint\n/);
   assert.match(installed, /Installed and kept up to date by Pinpoint/);
